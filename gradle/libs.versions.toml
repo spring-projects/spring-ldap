@@ -51,6 +51,7 @@ org-apache-httpcomponents-httpclient = "org.apache.httpcomponents:httpclient:4.5
 org-aspectj-aspectjrt = { module = "org.aspectj:aspectjrt", version.ref = "org-aspectj" }
 org-aspectj-aspectjweaver = { module = "org.aspectj:aspectjweaver", version.ref = "org-aspectj" }
 org-assertj-assertj-core = "org.assertj:assertj-core:3.27.7"
+org-awaitility-awaitility = "org.awaitility:awaitility:4.2.2"
 org-easymock-easymock = "org.easymock:easymock:2.5.2"
 org-freemarker-freemarker = "org.freemarker:freemarker:2.3.35"
 org-hibernate-hibernate-core-jakarta = "org.hibernate:hibernate-core-jakarta:5.6.15.Final"
