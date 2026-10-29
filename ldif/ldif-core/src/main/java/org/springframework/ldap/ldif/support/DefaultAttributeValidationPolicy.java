@@ -31,6 +31,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ldap.core.LdapAttribute;
 import org.springframework.ldap.ldif.InvalidAttributeFormatException;
 import org.springframework.ldap.support.LdapEncoder;
+import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 
 /**
@@ -99,13 +100,15 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 
 	private static final String ATTRIBUTE_TYPE_CHARS = ALPHA + DIGIT + "-";
 
-	private static final String LDAP_OID = "[[0-9]|[1-9][0-9]+][\\.(?:[0-9]|[1-9][0-9]+)]+";
+	// possessive quantifiers (for example, *+) keep the type from backtracking into
+	// overlapping options
+	private static final String LDAP_OID = "[0-9]+\\.[0-9.]*+";
 
 	private static final String OPTION = "[" + ATTRIBUTE_TYPE_CHARS + "]+";
 
 	private static final String OPTIONS = "[" + OPTION_SEPARATOR + OPTION + "]*";
 
-	private static final String ATTRIBUTE_TYPE = LDAP_OID + "|" + ALPHANUM + "[" + ATTRIBUTE_TYPE_CHARS + "]*";
+	private static final String ATTRIBUTE_TYPE = LDAP_OID + "|" + ALPHANUM + "[" + ATTRIBUTE_TYPE_CHARS + "]*+";
 
 	private static final String ATTRIBUTE_DESCRIPTION = "(" + ATTRIBUTE_TYPE + ")(" + OPTIONS + ")";
 
@@ -131,6 +134,9 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 
 	private static final String FILL = "[ ]*"; // Any number of spaces
 
+	// UTF8_CHAR also matches spaces, so the fill must not give them back
+	private static final String FILL_POSSESSIVE = "[ ]*+";
+
 	// BASE64 Definitions
 	private static final String BASE64_CHAR = "[\\x2B\\x2F\\x30-\\x39\\x3D\\x41-\\x5A\\x61-\\x7A]"; // +,
 																									// /,
@@ -150,15 +156,15 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 	private static final String UTF8_STRING = "(" + UTF8_CHAR + "+)";
 
 	// URL Components
-	private static final String USER = "[" + UCHAR + "\\x3B\\x3F\\x26\\x3D]*"; // UCHAR|;|?|&|=
+	private static final String USER = "[" + UCHAR + "\\x3B\\x3F\\x26\\x3D]*+"; // UCHAR|;|?|&|=
 
-	private static final String PASSWORD = "[" + UCHAR + "\\x3B\\x3F\\x26\\x3D]*"; // UCHAR|;|?|&|=
+	private static final String PASSWORD = "[" + UCHAR + "\\x3B\\x3F\\x26\\x3D]*+"; // UCHAR|;|?|&|=
 
-	private static final String DOMAINLABEL = ALPHANUM + "|" + ALPHANUM + "[" + ALPHANUM + "-]*" + ALPHANUM;
+	private static final String DOMAINLABEL = ALPHANUM + "(?:[" + ALPHANUM + "-]*" + ALPHANUM + ")?";
 
-	private static final String TOPLABEL = ALPHA + "|" + ALPHA + "[" + ALPHANUM + "-]*" + ALPHANUM;
+	private static final String TOPLABEL = ALPHA + "(?:[" + ALPHANUM + "-]*" + ALPHANUM + ")?";
 
-	private static final String HOSTNAME = "(?:" + DOMAINLABEL + "\\.)*" + TOPLABEL;
+	private static final String HOSTNAME = "(?:" + DOMAINLABEL + "\\.)*+" + TOPLABEL;
 
 	private static final String IPADDRESS = "(?:" + DIGIT + "{1,3}\\.){3}" + DIGIT + "{1,3}";
 
@@ -168,7 +174,7 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 
 	private static final String HOSTPORT = HOST + "(?::" + PORT + ")?";
 
-	private static final String URLPATH = XCHAR + "*";
+	private static final String URLPATH = XCHAR + "*+";
 
 	private static final String LOGIN = "(?:" + USER + "(?::" + PASSWORD + ")?@)?" + HOSTPORT;
 
@@ -177,12 +183,12 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 
 	private static final String IP_SCHEMEPART = "//" + LOGIN + "(?:/" + URLPATH + ")?";
 
-	private static final String SCHEMEPART = "(?:" + XCHAR + "*|" + IP_SCHEMEPART + ")";
+	private static final String SCHEMEPART = "(?:" + XCHAR + "*+|" + IP_SCHEMEPART + ")";
 
 	private static final String GENERIC_URL = SCHEME + ":" + SCHEMEPART;
 
 	// HTTP Definition
-	private static final String HSEGMENT = "[" + UCHAR + "\\x3A\\x3B\\x26\\x3D\\x40]*"; // UCHAR|:|;|&|=|@
+	private static final String HSEGMENT = "[" + UCHAR + "\\x3A\\x3B\\x26\\x3D\\x40]*+"; // UCHAR|:|;|&|=|@
 
 	private static final String HPATH = HSEGMENT + "[/" + HSEGMENT + "]*";
 
@@ -191,7 +197,7 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 	private static final String HTTP_URL = "http://" + HOSTPORT + "(?:/" + HPATH + "(?:\\x3F" + SEARCH + ")?)?";
 
 	// FTP
-	private static final String FSEGMENT = "[" + UCHAR + "\\x3F\\x3A\\x26\\x3D\\x40]*"; // UCHAR|?|:|&|=|@
+	private static final String FSEGMENT = "[" + UCHAR + "\\x3F\\x3A\\x26\\x3D\\x40]*+"; // UCHAR|?|:|&|=|@
 
 	private static final String FPATH = FSEGMENT + "[/" + FSEGMENT + "]*";
 
@@ -218,19 +224,19 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 	// GOPHER
 	private static final String GTYPE = XCHAR;
 
-	private static final String SELECTOR = XCHAR + "*";
+	private static final String SELECTOR = "(?:(?!%09)" + XCHAR + ")*+";
 
-	private static final String GOPHER_STRING = XCHAR + "*";
+	private static final String GOPHER_STRING = XCHAR + "*+";
 
 	private static final String GOPHER_URL = "gopher://" + HOSTPORT + "(?:/(?:" + GTYPE + "(?:" + SELECTOR + "(?:%09"
 			+ SEARCH + "(?:%09" + GOPHER_STRING + ")?)?)?)?)?";
 
 	// WAIS
-	private static final String WPATH = UCHAR + "*";
+	private static final String WPATH = UCHAR + "*+";
 
-	private static final String WTYPE = UCHAR + "*";
+	private static final String WTYPE = UCHAR + "*+";
 
-	private static final String DATABASE = UCHAR + "*";
+	private static final String DATABASE = UCHAR + "*+";
 
 	private static final String WAIS_DOC = "wais://" + HOSTPORT + "/" + DATABASE + "/" + WTYPE + "/" + WPATH;
 
@@ -241,7 +247,7 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 	private static final String WAIS_URL = WAIS_DATABASE + "|" + WAIS_INDEX + "|" + WAIS_DOC;
 
 	// MAILTO
-	private static final String ENCODED_822_ADDR = XCHAR + "+";
+	private static final String ENCODED_822_ADDR = XCHAR + "++";
 
 	private static final String MAILTO_URL = "mailto:" + ENCODED_822_ADDR;
 
@@ -255,11 +261,11 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 
 	private static final String FIELD_SPEC = ";" + FIELD_NAME + "=" + FIELD_VALUE;
 
-	private static final String PSEGMENT = "[" + UCHAR + "\\x3F\\x3A\\x40\\x26\\x3D]*"; // [UCHAR|?|:|@|&|=]*
+	private static final String PSEGMENT = "[" + UCHAR + "\\x3F\\x3A\\x40\\x26\\x3D]*+"; // [UCHAR|?|:|@|&|=]*
 
 	private static final String PPATH = PSEGMENT + "(?:/" + PSEGMENT + ")*";
 
-	private static final String PROSPERO_URL = "prospero://" + HOSTPORT + "/" + PPATH + "(?:" + FIELD_SPEC + ")*";
+	private static final String PROSPERO_URL = "prospero://" + HOSTPORT + "/" + PPATH + "(?:" + FIELD_SPEC + ")*+";
 
 	// GENERIC
 	private static final String OTHER_URL = GENERIC_URL;
@@ -279,8 +285,8 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 	private static final String URL_ATTRIBUTE_EXPRESSION = "^" + ATTRIBUTE_DESCRIPTION + ATTRIBUTE_SEPARATOR
 			+ URL_INDICATOR + FILL + URL + "$"; // URL
 
-	private static final String UTF8_ATTRIBUTE_EXPRESSION = "^" + ATTRIBUTE_DESCRIPTION + ATTRIBUTE_SEPARATOR + FILL
-			+ UTF8_STRING;
+	private static final String UTF8_ATTRIBUTE_EXPRESSION = "^" + ATTRIBUTE_DESCRIPTION + ATTRIBUTE_SEPARATOR
+			+ FILL_POSSESSIVE + UTF8_STRING;
 
 	// Pattern Declarations
 	private static final Pattern ATTRIBUTE_PATTERN = Pattern.compile(ATTRIBUTE_EXPRESSION);
@@ -291,7 +297,15 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 
 	private static final Pattern UTF8_ATTRIBUTE_PATTERN = Pattern.compile(UTF8_ATTRIBUTE_EXPRESSION);
 
+	/**
+	 * The default for {@link #setMaxNonBase64AttributeLength(int)}.
+	 * @since 2.4.8
+	 */
+	public static final int DEFAULT_MAX_NON_BASE64_ATTRIBUTE_LENGTH = 65536;
+
 	private boolean ordered = false;
+
+	private int maxNonBase64AttributeLength = DEFAULT_MAX_NON_BASE64_ATTRIBUTE_LENGTH;
 
 	/**
 	 * Default constructor.
@@ -318,6 +332,23 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 	}
 
 	/**
+	 * Sets the longest attribute, in characters including the attribute description, that
+	 * is validated against the regular expressions. A longer attribute is rejected with
+	 * an {@link InvalidAttributeFormatException} unless it is a Base64 attribute, which
+	 * is linear to validate and routinely carries large values such as photos and
+	 * certificates.
+	 * <p>
+	 * Defaults to {@link #DEFAULT_MAX_NON_BASE64_ATTRIBUTE_LENGTH}. Use
+	 * {@link Integer#MAX_VALUE} to remove the limit.
+	 * @param maxNonBase64AttributeLength the maximum length, which must be positive
+	 * @since 2.4.8
+	 */
+	public void setMaxNonBase64AttributeLength(int maxNonBase64AttributeLength) {
+		Assert.isTrue(maxNonBase64AttributeLength > 0, "maxNonBase64AttributeLength must be positive");
+		this.maxNonBase64AttributeLength = maxNonBase64AttributeLength;
+	}
+
+	/**
 	 * Validates attribute contained in the buffer and returns an LdapAttribute.
 	 * <p>
 	 * Ensures attributes meets one of four prescribed patterns for valid attributes:
@@ -332,11 +363,21 @@ public class DefaultAttributeValidationPolicy implements AttributeValidationPoli
 	 * @param buffer {@inheritDoc}
 	 * @return {@inheritDoc}
 	 * @throws InvalidAttributeFormatException if the attribute does not meet one of the
-	 * three patterns above or the attribute cannot be parsed.
+	 * three patterns above, the attribute cannot be parsed, or it is longer than
+	 * {@link #setMaxNonBase64AttributeLength(int)} and is not Base64.
 	 */
 	@Override
 	public Attribute parse(String buffer) {
 		log.trace("Parsing --> [{}]", buffer);
+
+		if (buffer.length() > this.maxNonBase64AttributeLength) {
+			Matcher base64 = BASE64_ATTRIBUTE_PATTERN.matcher(buffer);
+			if (base64.matches()) {
+				return parseBase64Attribute(base64);
+			}
+			throw new InvalidAttributeFormatException("Not a valid attribute: longer than the maximum of "
+					+ this.maxNonBase64AttributeLength + " characters");
+		}
 
 		Matcher matcher = ATTRIBUTE_PATTERN.matcher(buffer);
 		if (matcher.matches()) {

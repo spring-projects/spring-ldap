@@ -41,6 +41,8 @@ The `SeparatorPolicy` determines how individual lines read from the source file 
 
 The `DefaultAttributeValidationPolicy` uses REGEX expressions to ensure that each attribute conforms to a valid attribute format (according to RFC 2849) once parsed. If an attribute fails validation, an `InvalidAttributeFormatException` is logged, and the record is skipped (the parser returns `null`).
 
+To bound the work done on a single line, the policy also rejects any attribute longer than 65,536 characters (including its description), unless it is a Base64 attribute, since those routinely carry large values such as photos and certificates. Use `setMaxNonBase64AttributeLength` to raise or lower the limit, or pass `Integer.MAX_VALUE` to remove it. RFC 2849 does not define a maximum line or value length.
+
 [[schema-validation]]
 == Schema Validation
 
