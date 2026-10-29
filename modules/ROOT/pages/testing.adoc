@@ -41,6 +41,8 @@ testCompile "org.springframework.ldap:spring-ldap-test:{project-version}"
 
 To use ApacheDS, you need to include a number of ApacheDS dependencies.
 
+NOTE: The embedded ApacheDS server listens only on the loopback interface (`127.0.0.1`), so it is reachable only from the machine that started it.
+
 The following example shows how to include the ApacheDS dependencies for Maven:
 
 [source,xml,subs="verbatim,quotes,attributes"]

@@ -28,7 +28,8 @@ import org.apache.directory.server.protocol.shared.transport.TcpTransport;
 import org.apache.directory.shared.ldap.name.LdapDN;
 
 /**
- * Helper class for embedded Apache Directory Server.
+ * Helper class for embedded Apache Directory Server. The server listens only on the
+ * loopback interface.
  *
  * @author Mattias Hellborg Arthursson
  * @since 1.3.2
@@ -75,7 +76,7 @@ public final class EmbeddedLdapServer {
 		LdapServer ldapServer = new LdapServer();
 		ldapServer.setDirectoryService(directoryService);
 
-		TcpTransport ldapTransport = new TcpTransport(port);
+		TcpTransport ldapTransport = new TcpTransport("127.0.0.1", port);
 		ldapServer.setTransports(ldapTransport);
 		ldapServer.start();
 
