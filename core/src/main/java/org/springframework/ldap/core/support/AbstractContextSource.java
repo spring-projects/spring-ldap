@@ -150,6 +150,10 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 			env.remove(SUN_LDAP_POOLING_FLAG);
 		}
 
+		return createAndProcessContext(env, principal, credentials);
+	}
+
+	private DirContext createAndProcessContext(Hashtable<String, Object> env, String principal, String credentials) {
 		DirContext ctx = createContext(env);
 
 		try {
@@ -174,7 +178,7 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 					DONT_DISABLE_POOLING);
 		}
 		else {
-			return createContext(getAnonymousEnv());
+			return createAndProcessContext(getAnonymousEnv(), "", "");
 		}
 	}
 
