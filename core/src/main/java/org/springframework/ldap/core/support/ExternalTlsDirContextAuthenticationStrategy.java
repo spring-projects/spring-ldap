@@ -16,9 +16,16 @@
 
 package org.springframework.ldap.core.support;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import javax.naming.Context;
 import javax.naming.NamingException;
 import javax.naming.ldap.LdapContext;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.util.StringUtils;
 
 /**
  * {@link DirContextAuthenticationStrategy} for using TLS and external (SASL)
@@ -36,7 +43,19 @@ public class ExternalTlsDirContextAuthenticationStrategy extends AbstractTlsDirC
 
 	private static final String EXTERNAL_AUTHENTICATION = "EXTERNAL";
 
+	private final Logger logger = LoggerFactory.getLogger(ExternalTlsDirContextAuthenticationStrategy.class);
+
+	private final AtomicBoolean warnedAboutUserDn = new AtomicBoolean();
+
 	protected void applyAuthentication(LdapContext ctx, String userDn, String password) throws NamingException {
+		if (StringUtils.hasLength(userDn) && this.warnedAboutUserDn.compareAndSet(false, true)) {
+			this.logger.warn("A user DN was given to " + getClass().getSimpleName() + ", which ignores it and "
+					+ "the password: EXTERNAL authenticates the application with its client certificate, not "
+					+ "a user. This strategy does not verify anyone's credentials, so do not use it to "
+					+ "authenticate users, for example with LdapTemplate#authenticate or "
+					+ "ContextSource#getContext(String, String). Configure a separate ContextSource with "
+					+ "a DefaultTlsDirContextAuthenticationStrategy for that. This is logged once.");
+		}
 		ctx.addToEnvironment(Context.SECURITY_AUTHENTICATION, EXTERNAL_AUTHENTICATION);
 	}
 

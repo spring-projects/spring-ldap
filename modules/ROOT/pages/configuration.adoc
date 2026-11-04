@@ -128,6 +128,11 @@ Spring LDAP provides two different configuration options for LDAP servers that r
 Both implementations negotiate a TLS channel on the target connection, but they differ in the actual authentication mechanism.
 Where `DefaultTlsDirContextAuthenticationStrategy` applies SIMPLE authentication on the secure channel (by using the specified `username` and `password`), the `ExternalTlsDirContextAuthenticationStrategy` uses EXTERNAL SASL authentication, applying a client certificate that is configured by using system properties for authentication.
 
+The client certificate identifies the application, not the users it authenticates.
+Authenticating a user (for example, by calling `LdapTemplate#authenticate` or `ContextSource#getContext(principal, credentials)`) therefore does not use the configured strategy when it is an `ExternalTlsDirContextAuthenticationStrategy`.
+Instead, Spring LDAP uses a `DefaultTlsDirContextAuthenticationStrategy` with the same TLS settings (socket factory, hostname verifier, and `shutdownTlsGracefully`), so that the user's password is verified with a SIMPLE bind on the secure channel.
+Since Spring LDAP 2.4.8, you can change this by calling `AbstractContextSource#setPrincipalAuthenticationStrategy`.
+
 Since different LDAP server implementations respond differently to explicit shutdown of the TLS channel (some servers require the connection be shut down gracefully, while others do not support it), the TLS `DirContextAuthenticationStrategy` implementations support specifying the shutdown behavior by using the `shutdownTlsGracefully` parameter. If this property is set to `false` (the default), no explicit TLS shutdown happens. If it is `true`, Spring LDAP tries to shut down the TLS channel gracefully before closing the target context.
 
 NOTE: When working with TLS connections, you need to make sure that the native LDAP Pooling functionality (as specified by using the `native-pooling` attribute) is turned off. This is particularly important if `shutdownTlsGracefully` is set to `false`. However, since the TLS channel negotiation process is quite expensive, you can gain great performance benefits by using the Spring LDAP Pooling Support, described in xref:pooling.adoc[Pooling Support].
