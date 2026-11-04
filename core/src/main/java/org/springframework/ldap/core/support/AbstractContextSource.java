@@ -78,10 +78,6 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 
 	private static final Class<DefaultDirObjectFactory> DEFAULT_DIR_OBJECT_FACTORY = DefaultDirObjectFactory.class;
 
-	private static final boolean DONT_DISABLE_POOLING = false;
-
-	private static final boolean EXPLICITLY_DISABLE_POOLING = true;
-
 	private static final int DEFAULT_BUFFER_SIZE = 1024;
 
 	private @Nullable Class<?> dirObjectFactory = DEFAULT_DIR_OBJECT_FACTORY;
@@ -128,6 +124,12 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 
 	private DirContextAuthenticationStrategy authenticationStrategy = new SimpleDirContextAuthenticationStrategy();
 
+	private final DirContextAuthenticationStrategyAdapter serviceAuthenticationStrategy = new CallsProtectedMethodsAdapter();
+
+	private final DirContextAuthenticationStrategyAdapter defaultPrincipalAuthenticationStrategy = new PrincipalCallsProtectedMethodsAdapter();
+
+	private DirContextAuthenticationStrategyAdapter principalAuthenticationStrategy = this.defaultPrincipalAuthenticationStrategy;
+
 	public AbstractContextSource() {
 		try {
 			this.contextFactory = Class.forName(DEFAULT_CONTEXT_FACTORY);
@@ -141,30 +143,22 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 		// This method is typically called for authentication purposes, which means that
 		// we
 		// should explicitly disable pooling in case passwords are changed (LDAP-183).
-		return doGetContext(principal, credentials, EXPLICITLY_DISABLE_POOLING);
+		return doGetContext(principal, credentials, this.principalAuthenticationStrategy);
 	}
 
-	private DirContext doGetContext(String principal, String credentials, boolean explicitlyDisablePooling) {
-		Hashtable<String, Object> env = getAuthenticatedEnv(principal, credentials);
-		if (explicitlyDisablePooling) {
-			env.remove(SUN_LDAP_POOLING_FLAG);
-		}
-
-		return createAndProcessContext(env, principal, credentials);
+	private DirContext doGetContext(String principal, String credentials,
+			DirContextAuthenticationStrategyAdapter strategy) {
+		// an empty environment tells the adapters to build it, see
+		// CallsProtectedMethodsAdapter
+		Hashtable<String, Object> env = new Hashtable<>();
+		strategy.setupEnvironment(env, principal, credentials);
+		return createAndProcessContext(env, principal, credentials, strategy);
 	}
 
-	private DirContext createAndProcessContext(Hashtable<String, Object> env, String principal, String credentials) {
+	private DirContext createAndProcessContext(Hashtable<String, Object> env, String principal, String credentials,
+			DirContextAuthenticationStrategyAdapter strategy) {
 		DirContext ctx = createContext(env);
-
-		try {
-			DirContext processedDirContext = this.authenticationStrategy.processContextAfterCreation(ctx, principal,
-					credentials);
-			return processedDirContext;
-		}
-		catch (NamingException ex) {
-			closeContext(ctx);
-			throw LdapUtils.convertLdapException(ex);
-		}
+		return strategy.processContextAfterCreation(ctx, principal, credentials);
 	}
 
 	/*
@@ -175,10 +169,10 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 	public DirContext getReadOnlyContext() {
 		if (!this.anonymousReadOnly) {
 			return doGetContext(this.authenticationSource.getPrincipal(), this.authenticationSource.getCredentials(),
-					DONT_DISABLE_POOLING);
+					this.serviceAuthenticationStrategy);
 		}
 		else {
-			return createAndProcessContext(getAnonymousEnv(), "", "");
+			return createAndProcessContext(getAnonymousEnv(), "", "", this.serviceAuthenticationStrategy);
 		}
 	}
 
@@ -189,7 +183,7 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 	 */
 	public DirContext getReadWriteContext() {
 		return doGetContext(this.authenticationSource.getPrincipal(), this.authenticationSource.getCredentials(),
-				DONT_DISABLE_POOLING);
+				this.serviceAuthenticationStrategy);
 	}
 
 	/**
@@ -649,7 +643,50 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 	 * default is {@link SimpleDirContextAuthenticationStrategy}.
 	 */
 	public void setAuthenticationStrategy(DirContextAuthenticationStrategy authenticationStrategy) {
+		Assert.notNull(authenticationStrategy, "authenticationStrategy must not be null");
 		this.authenticationStrategy = authenticationStrategy;
+		this.serviceAuthenticationStrategy.delegate = authenticationStrategy;
+		this.defaultPrincipalAuthenticationStrategy.delegate = toPrincipalAuthenticationStrategy(
+				authenticationStrategy);
+	}
+
+	private DirContextAuthenticationStrategy toPrincipalAuthenticationStrategy(
+			DirContextAuthenticationStrategy authenticationStrategy) {
+		if (authenticationStrategy instanceof ExternalTlsDirContextAuthenticationStrategy) {
+			// the client certificate cannot verify the credentials of a principal
+			DefaultTlsDirContextAuthenticationStrategy principal = new DefaultTlsDirContextAuthenticationStrategy();
+			((ExternalTlsDirContextAuthenticationStrategy) authenticationStrategy).copyTlsSettingsTo(principal);
+			return principal;
+		}
+		return authenticationStrategy;
+	}
+
+	/**
+	 * Set the {@link DirContextAuthenticationStrategy} to use when authenticating a
+	 * principal with {@link #getContext(String, String)}.
+	 * <p>
+	 * By default this is the strategy given to
+	 * {@link #setAuthenticationStrategy(DirContextAuthenticationStrategy)}, except that
+	 * an {@link ExternalTlsDirContextAuthenticationStrategy} cannot verify the
+	 * credentials of a principal, so a {@link DefaultTlsDirContextAuthenticationStrategy}
+	 * with the same TLS settings is used instead.
+	 * @param principalAuthenticationStrategy the strategy to use to authenticate
+	 * principals.
+	 * @throws IllegalArgumentException if the strategy is {@code null} or an
+	 * {@link ExternalTlsDirContextAuthenticationStrategy}, which authenticates the
+	 * application with its client certificate and cannot verify the credentials of a
+	 * principal
+	 * @since 2.4.8
+	 */
+	public void setPrincipalAuthenticationStrategy(DirContextAuthenticationStrategy principalAuthenticationStrategy) {
+		Assert.notNull(principalAuthenticationStrategy, "principalAuthenticationStrategy must not be null");
+		Assert.isTrue(!(principalAuthenticationStrategy instanceof ExternalTlsDirContextAuthenticationStrategy),
+				"principalAuthenticationStrategy cannot be an ExternalTlsDirContextAuthenticationStrategy, since "
+						+ "the client certificate does not verify the credentials of a principal. "
+						+ "Use a DefaultTlsDirContextAuthenticationStrategy or "
+						+ "SimpleDirContextAuthenticationStrategy instead");
+		this.principalAuthenticationStrategy = new PrincipalAuthenticationStrategyAdapter(
+				principalAuthenticationStrategy);
 	}
 
 	/**
@@ -683,6 +720,56 @@ public abstract class AbstractContextSource implements BaseLdapPathContextSource
 		@Override
 		public String getCredentials() {
 			return AbstractContextSource.this.password;
+		}
+
+	}
+
+	/**
+	 * Builds the environment by way of {@link #getAuthenticatedEnv(String, String)}, so
+	 * that subclasses overriding it, or {@link #setupAuthenticatedEnvironment}, are still
+	 * called. Those methods call back into the configured strategy, so the callback
+	 * (which has a non-empty environment) goes to the delegate.
+	 */
+	class CallsProtectedMethodsAdapter extends DirContextAuthenticationStrategyAdapter {
+
+		@Override
+		public void setupEnvironment(Hashtable<String, Object> env, String principals, String credentials) {
+			if (env.isEmpty()) {
+				env.putAll(getAuthenticatedEnv(principals, credentials));
+			}
+			else {
+				super.setupEnvironment(env, principals, credentials);
+			}
+		}
+
+	}
+
+	/**
+	 * Like {@link CallsProtectedMethodsAdapter}, but pooling is explicitly disabled in
+	 * case passwords are changed (LDAP-183).
+	 */
+	class PrincipalCallsProtectedMethodsAdapter extends CallsProtectedMethodsAdapter {
+
+		@Override
+		public void setupEnvironment(Hashtable<String, Object> env, String principals, String credentials) {
+			super.setupEnvironment(env, principals, credentials);
+			env.remove(SUN_LDAP_POOLING_FLAG);
+		}
+
+	}
+
+	class PrincipalAuthenticationStrategyAdapter extends PrincipalCallsProtectedMethodsAdapter {
+
+		PrincipalAuthenticationStrategyAdapter(DirContextAuthenticationStrategy delegate) {
+			super.delegate = delegate;
+		}
+
+		@Override
+		public void setupEnvironment(Hashtable<String, Object> env, String principals, String credentials) {
+			// a strategy given explicitly is called directly, without the protected
+			// methods
+			env.putAll(getAnonymousEnv());
+			super.setupEnvironment(env, principals, credentials);
 		}
 
 	}
