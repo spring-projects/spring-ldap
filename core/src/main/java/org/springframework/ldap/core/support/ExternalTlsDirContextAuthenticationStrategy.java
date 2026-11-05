@@ -34,6 +34,20 @@ import org.springframework.util.StringUtils;
  * <a href="https://java.sun.com/products/jndi/tutorial/ldap/ext/starttls.html" >here</a>.
  * Refer to {@link AbstractTlsDirContextAuthenticationStrategy} for other configuration
  * options.
+ * <p>
+ * This strategy is intended for the connection that the application itself makes to the
+ * LDAP server, that is, the contexts returned by
+ * {@link AbstractContextSource#getReadOnlyContext()} and
+ * {@link AbstractContextSource#getReadWriteContext()}. The client certificate identifies
+ * the application; it says nothing about a user, so any user DN and password given to
+ * this strategy are ignored. To authenticate a user, use a
+ * {@link DefaultTlsDirContextAuthenticationStrategy} (or a
+ * {@link SimpleDirContextAuthenticationStrategy}). When a {@link AbstractContextSource}
+ * is configured with this strategy, its
+ * {@link AbstractContextSource#getContext(String, String)} authenticates the user with a
+ * {@link DefaultTlsDirContextAuthenticationStrategy} that has the same TLS settings, or
+ * with the strategy given to
+ * {@link AbstractContextSource#setPrincipalAuthenticationStrategy}.
  *
  * @author Mattias Hellborg Arthursson
  * @see AbstractTlsDirContextAuthenticationStrategy
