@@ -20,6 +20,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.NoSuchElementException;
 
 import javax.naming.NamingException;
@@ -352,7 +353,7 @@ public class LdifParser implements Parser, InitializingBean {
 
 					String dn;
 					if (attribute.get() instanceof byte[]) {
-						dn = new String((byte[]) attribute.get());
+						dn = new String((byte[]) attribute.get(), StandardCharsets.UTF_8);
 					}
 					else {
 						dn = (String) attribute.get();

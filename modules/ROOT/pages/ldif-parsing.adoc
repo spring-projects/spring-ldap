@@ -66,4 +66,6 @@ You can implement `RecordCallbackHandler` and provide the implementation to eith
 
 The last member of this package, the `LdifAggregator`, can be used to write LDIF records to a file. This class invokes the `toString()` method of the `LdapAttributes` object.
 
+NOTE: `LdapAttributes.toString()` is deprecated and is not a general-purpose LDIF writer. It writes any attribute value that is not safe to put on one line (for example, one that contains a line break or starts with a space, a colon, or a less-than sign) base-64 encoded, as RFC 2849 requires. It does not validate attribute IDs, so those must come from a trusted source.
+
 
