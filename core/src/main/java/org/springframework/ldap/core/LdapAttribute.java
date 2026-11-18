@@ -43,6 +43,27 @@ public class LdapAttribute extends BasicAttribute {
 	protected Set<String> options = new HashSet<>();
 
 	/**
+	 * The number of values from which an unordered attribute keeps a hash of its values
+	 * to tell whether a value is already present, instead of comparing it to each of
+	 * them.
+	 */
+	private static final int VALUE_INDEX_THRESHOLD = 32;
+
+	/**
+	 * The {@link String} values of this attribute, kept so that adding a value to an
+	 * attribute that already has many of them does not take time proportional to the
+	 * number it has. Only an unordered attribute whose values are all strings has one,
+	 * and only once it has {@link #VALUE_INDEX_THRESHOLD} values.
+	 */
+	private transient Set<String> valueIndex;
+
+	/**
+	 * Set once a value that is not a {@link String} has been added, in which case the
+	 * values are compared as {@link BasicAttribute} does, until they are cleared.
+	 */
+	private transient boolean valueIndexUnsupported;
+
+	/**
 	 * Creates an unordered attribute with the specified ID.
 	 * @param id {@link java.lang.String} ID of the attribute.
 	 */
@@ -208,6 +229,92 @@ public class LdapAttribute extends BasicAttribute {
 	 */
 	public boolean retainAllOptions(Collection<String> options) {
 		return this.options.retainAll(options);
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Unlike {@link BasicAttribute}, adding a value to an unordered attribute that has
+	 * many string values does not compare it with each of them.
+	 */
+	@Override
+	public boolean add(Object attrVal) {
+		if (isOrdered() || this.valueIndexUnsupported) {
+			return super.add(attrVal);
+		}
+		if (!(attrVal instanceof String value)) {
+			discardValueIndex();
+			this.valueIndexUnsupported = true;
+			return super.add(attrVal);
+		}
+		if (this.valueIndex == null) {
+			if (this.values.size() < VALUE_INDEX_THRESHOLD) {
+				return super.add(attrVal);
+			}
+			if (!buildValueIndex()) {
+				return super.add(attrVal);
+			}
+		}
+		if (!this.valueIndex.add(value)) {
+			return false;
+		}
+		this.values.addElement(value);
+		return true;
+	}
+
+	@Override
+	public void add(int ix, Object attrVal) {
+		discardValueIndex();
+		super.add(ix, attrVal);
+	}
+
+	@Override
+	public boolean remove(Object attrval) {
+		discardValueIndex();
+		return super.remove(attrval);
+	}
+
+	@Override
+	public Object remove(int ix) {
+		discardValueIndex();
+		return super.remove(ix);
+	}
+
+	@Override
+	public Object set(int ix, Object attrVal) {
+		discardValueIndex();
+		return super.set(ix, attrVal);
+	}
+
+	@Override
+	public void clear() {
+		discardValueIndex();
+		this.valueIndexUnsupported = false;
+		super.clear();
+	}
+
+	@Override
+	public Object clone() {
+		LdapAttribute clone = (LdapAttribute) super.clone();
+		clone.valueIndex = null;
+		return clone;
+	}
+
+	private void discardValueIndex() {
+		this.valueIndex = null;
+	}
+
+	private boolean buildValueIndex() {
+		Set<String> index = new HashSet<>();
+		for (Object existing : this.values) {
+			if (!(existing instanceof String string)) {
+				this.valueIndexUnsupported = true;
+				return false;
+			}
+			index.add(string);
+		}
+		this.valueIndex = index;
+		return true;
 	}
 
 }
