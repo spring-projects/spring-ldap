@@ -133,6 +133,18 @@ public class LdifParser implements Parser, InitializingBean {
 	private boolean caseInsensitive = true;
 
 	/**
+	 * Whether the record being assembled has already been given its DN. A record must
+	 * have exactly one.
+	 */
+	private boolean dnSeen = false;
+
+	/**
+	 * Whether the line most recently assessed belongs to a comment, in which case any
+	 * continuation lines that follow are part of the comment, too.
+	 */
+	private boolean inComment = false;
+
+	/**
 	 * Default constructor.
 	 */
 	public LdifParser() {
@@ -259,6 +271,8 @@ public class LdifParser implements Parser, InitializingBean {
 					// Start new record.
 					record = new LdapAttributes(this.caseInsensitive);
 					builder = new StringBuilder(line);
+					this.dnSeen = false;
+					this.inComment = false;
 
 					break;
 
@@ -282,7 +296,14 @@ public class LdifParser implements Parser, InitializingBean {
 
 					break;
 
+				case Comment:
+					LOG.trace("...comment encountered.");
+					this.inComment = true;
+
+					break;
+
 				case Attribute:
+					this.inComment = false;
 					// flush buffer.
 					addAttributeToRecord(builder.toString(), record);
 
@@ -293,14 +314,22 @@ public class LdifParser implements Parser, InitializingBean {
 					break;
 
 				case Continuation:
-					LOG.trace("...appending line to buffer.");
-					// Append line to buffer.
-					builder.append(line.replaceFirst(" ", ""));
+					if (this.inComment) {
+						// RFC 2849: a comment can be folded, too, and what follows it
+						// is part of the comment.
+						LOG.trace("...ignoring continuation of a comment.");
+					}
+					else {
+						LOG.trace("...appending line to buffer.");
+						// Append line to buffer.
+						builder.append(line.replaceFirst(" ", ""));
+					}
 
 					break;
 
 				case EndOfRecord:
 					LOG.trace("...done parsing record. (EndOfRecord)");
+					this.inComment = false;
 
 					// Validate record and return.
 					if (record == null) {
@@ -351,15 +380,24 @@ public class LdifParser implements Parser, InitializingBean {
 				if (attribute.getID().equalsIgnoreCase("dn")) {
 					LOG.trace("...adding DN to record.");
 
+					if (this.dnSeen) {
+						throw new InvalidRecordFormatException("A record must have exactly one dn");
+					}
+
 					String dn;
-					if (attribute.get() instanceof byte[]) {
-						dn = new String((byte[]) attribute.get(), StandardCharsets.UTF_8);
+					Object value = attribute.get();
+					if (value instanceof byte[]) {
+						dn = new String((byte[]) value, StandardCharsets.UTF_8);
+					}
+					else if (value instanceof String) {
+						dn = (String) value;
 					}
 					else {
-						dn = (String) attribute.get();
+						throw new InvalidRecordFormatException("A dn must have a string or base-64 encoded value");
 					}
 
 					record.setName(LdapUtils.newLdapName(dn));
+					this.dnSeen = true;
 
 				}
 				else {
