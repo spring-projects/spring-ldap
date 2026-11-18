@@ -7,6 +7,8 @@ The `org.springframework.ldap.ldif` package provides the classes needed to parse
 
 NOTE: The `LdifParser` currently ignores _changetype_ LDIF entries, as their usefulness in the context of an application has yet to be determined.
 
+NOTE: A record has exactly one `dn:` line, and `LdifParser` rejects a record that has more than one with an `InvalidRecordFormatException`. A line that continues a comment is part of that comment. If your application makes decisions about LDIF content that comes from a source it does not trust, base them on the records that `LdifParser` returns rather than on the raw text.
+
 [[object-representation]]
 == Object Representation
 
