@@ -94,8 +94,10 @@ import org.springframework.util.StringUtils;
  * default value for this setting is true so that case insensitive objects are created.
  *
  * @author Keith Barlow
- *
+ * @deprecated in favor of {@link StrictLdifParser}, which rejects values that don't
+ * adhere to RFC 2849 including requiring UTF-8.
  */
+@Deprecated(since = "4.0.8")
 public class LdifParser implements Parser, InitializingBean {
 
 	private static final Logger LOG = LoggerFactory.getLogger(LdifParser.class);

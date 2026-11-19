@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
  * Tests that {@link LdifParser} reads the structure of a record the way RFC 2849 defines
  * it.
  */
+@SuppressWarnings("deprecation")
 public class LdifParserRecordStructureTests {
 
 	private LdifParser open(String ldif) throws IOException {

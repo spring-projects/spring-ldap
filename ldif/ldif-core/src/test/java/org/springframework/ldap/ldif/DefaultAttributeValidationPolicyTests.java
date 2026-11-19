@@ -49,6 +49,7 @@ import static org.awaitility.Awaitility.await;
  * @author Keith Barlow
  *
  */
+@SuppressWarnings("deprecation")
 public class DefaultAttributeValidationPolicyTests {
 
 	private static Logger log = LoggerFactory.getLogger(DefaultAttributeValidationPolicyTests.class);
