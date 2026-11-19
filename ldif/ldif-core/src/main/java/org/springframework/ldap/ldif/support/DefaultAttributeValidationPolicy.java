@@ -47,9 +47,11 @@ import org.springframework.util.StringUtils;
  * URLs.
  *
  * @author Keith Barlow
- *
+ * @deprecated in favor of {@link org.springframework.ldap.ldif.parser.StrictLdifParser},
+ * which does not need it
  */
 @SuppressWarnings("unused")
+@Deprecated(since = "4.0.8")
 public class DefaultAttributeValidationPolicy implements AttributeValidationPolicy {
 
 	private static Logger log = LoggerFactory.getLogger(DefaultAttributeValidationPolicy.class);

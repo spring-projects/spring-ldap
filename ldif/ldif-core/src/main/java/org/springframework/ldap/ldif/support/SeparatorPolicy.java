@@ -32,8 +32,10 @@ import org.springframework.util.StringUtils;
  * identifies the line type from the input.
  *
  * @author Keith Barlow
- *
+ * @deprecated in favor of {@link org.springframework.ldap.ldif.parser.StrictLdifParser},
+ * which does not need it
  */
+@Deprecated(since = "4.0.8")
 public class SeparatorPolicy {
 
 	private static Logger log = LoggerFactory.getLogger(SeparatorPolicy.class);

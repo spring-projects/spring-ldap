@@ -35,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Tests that {@link LdifParser} reads a base-64 encoded DN as UTF-8, whatever the default
  * charset is.
  */
+@SuppressWarnings("deprecation")
 public class LdifParserCharsetTests {
 
 	@Test
