@@ -1,3 +1,10 @@
 [[whats-new]]
 = What's New in Spring LDAP 4.3
 
+[[whats-new-deprecations]]
+== Deprecations
+
+* https://github.com/spring-projects/spring-ldap/issues/1935[gh-1935] - `DigestMd5DirContextAuthenticationStrategy` is deprecated.
+https://www.rfc-editor.org/rfc/rfc6331.html[RFC 6331] moved DIGEST-MD5 to historic, and IANA marked it obsolete.
+Use simple bind over TLS (`DefaultTlsDirContextAuthenticationStrategy` or an `ldaps://` URL) instead.
+See the https://github.com/spring-projects/spring-ldap-samples/issues/12[DefaultTls sample].
