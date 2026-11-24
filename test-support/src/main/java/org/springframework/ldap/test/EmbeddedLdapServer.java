@@ -79,7 +79,7 @@ public final class EmbeddedLdapServer {
 			LdapServer ldapServer = new LdapServer();
 			ldapServer.setDirectoryService(directoryService);
 
-			TcpTransport ldapTransport = new TcpTransport(port);
+			TcpTransport ldapTransport = new TcpTransport("127.0.0.1", port);
 			ldapServer.setTransports(ldapTransport);
 			ldapServer.start();
 
@@ -97,15 +97,6 @@ public final class EmbeddedLdapServer {
 			FileUtils.deleteQuietly(workingDirectory);
 			throw ex;
 		}
-
-		LdapServer ldapServer = new LdapServer();
-		ldapServer.setDirectoryService(directoryService);
-
-		TcpTransport ldapTransport = new TcpTransport("127.0.0.1", port);
-		ldapServer.setTransports(ldapTransport);
-		ldapServer.start();
-
-		return new EmbeddedLdapServer(directoryService, ldapServer);
 	}
 
 	public void shutdown() throws Exception {
