@@ -121,9 +121,9 @@ public class PagedResultsControlExchange implements ControlExchange<PagedResults
 	/**
 	 * Returns an exchange when a response control is missing.
 	 * <p>
-	 * Throws an {@link IllegalStateException} if the request control is critical,
-	 * as a response control is required in that case. Otherwise, returns a new
-	 * exchange with a {@code null} response, indicating that paging is complete.
+	 * Throws an {@link IllegalStateException} if the request control is critical, as a
+	 * response control is required in that case. Otherwise, returns a new exchange with a
+	 * {@code null} response, indicating that paging is complete.
 	 * @return a new exchange without a response
 	 * @throws IllegalStateException if the request control is critical
 	 * @since 4.3.0
@@ -133,7 +133,8 @@ public class PagedResultsControlExchange implements ControlExchange<PagedResults
 
 		if (this.request.isCritical()) {
 
-			throw new IllegalStateException("Cannot proceed without a response control when the request control is critical");
+			throw new IllegalStateException(
+					"Cannot proceed without a response control when the request control is critical");
 		}
 
 		return new PagedResultsControlExchange(this.request, null);

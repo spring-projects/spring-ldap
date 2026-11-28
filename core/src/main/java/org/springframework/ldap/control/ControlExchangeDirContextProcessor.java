@@ -162,9 +162,8 @@ public class ControlExchangeDirContextProcessor<S extends Control, T extends Con
 	/**
 	 * Sets the handler to be applied when a response control is missing.
 	 * <p>
-	 * By default, the handler returns the current exchange.
-	 * Applications can provide a custom handler to change how missing response
-	 * controls are handled.
+	 * By default, the handler returns the current exchange. Applications can provide a
+	 * custom handler to change how missing response controls are handled.
 	 * @param missingResponseHandler the handler to apply to the current exchange
 	 * @since 4.3.0
 	 */

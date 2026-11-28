@@ -173,7 +173,7 @@ class PagedResultsControlExchangeDirContextProcessorTests {
 		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
 
 		ControlExchange<PagedResultsControl, PagedResultsResponseControl> replacement = mock();
-		this.tested.setMissingResponseHandler(ignored -> replacement);
+		this.tested.setMissingResponseHandler((ignored) -> replacement);
 
 		this.tested.postProcess(this.ldapContextMock);
 		assertThat(this.tested.getExchange()).isSameAs(replacement);
