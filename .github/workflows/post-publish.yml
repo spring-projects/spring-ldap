@@ -52,7 +52,7 @@ jobs:
       issues: read
       pull-requests: read
     name: Post publish
-    uses: spring-io/spring-security-actions/.github/workflows/post-publish.yml@266e718d1d7c8ad623ac22f63e34ecc64cae561b # 0.0.38
+    uses: spring-io/spring-security-actions/.github/workflows/post-publish.yml@761f68fed761474f62aff14a5be7652c2c3d3c51 # 0.0.39
     with:
       tag: ${{ inputs.tag || github.ref_name }}
       ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || '' }}
