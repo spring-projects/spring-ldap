@@ -62,12 +62,24 @@ public class PagedResultsControlExchange implements ControlExchange<PagedResults
 	}
 
 	/**
+	 * Constructs a new paged results control exchange with the specified page size and
+	 * critical.
+	 * @param pageSize the number of entries to return in each page
+	 * @param critical whether the control is critical.
+	 * @since 4.3.0
+	 */
+	public PagedResultsControlExchange(int pageSize, boolean critical) {
+		this.request = new SpringLdapPagedResultsControl(pageSize, null, critical);
+		this.response = null;
+	}
+
+	/**
 	 * Constructs a new paged results control exchange with the specified request and
 	 * response controls.
 	 * @param request the paged results request control
-	 * @param response the paged results response control
+	 * @param response the paged results response control, can be {@code null}
 	 */
-	PagedResultsControlExchange(SpringLdapPagedResultsControl request, PagedResultsResponseControl response) {
+	PagedResultsControlExchange(SpringLdapPagedResultsControl request, @Nullable PagedResultsResponseControl response) {
 		this.request = request;
 		this.response = response;
 	}
@@ -104,6 +116,28 @@ public class PagedResultsControlExchange implements ControlExchange<PagedResults
 		SpringLdapPagedResultsControl updated = new SpringLdapPagedResultsControl(this.request.getPageSize(),
 				response.getCookie(), this.request.isCritical());
 		return new PagedResultsControlExchange(updated, response);
+	}
+
+	/**
+	 * Returns an exchange when a response control is missing.
+	 * <p>
+	 * Throws an {@link IllegalStateException} if the request control is critical, as a
+	 * response control is required in that case. Otherwise, returns a new exchange with a
+	 * {@code null} response, indicating that paging is complete.
+	 * @return a new exchange without a response
+	 * @throws IllegalStateException if the request control is critical
+	 * @since 4.3.0
+	 */
+	@Override
+	public ControlExchange<PagedResultsControl, PagedResultsResponseControl> withoutResponse() {
+
+		if (this.request.isCritical()) {
+
+			throw new IllegalStateException(
+					"Cannot proceed without a response control when the request control is critical");
+		}
+
+		return new PagedResultsControlExchange(this.request, null);
 	}
 
 	static class SpringLdapPagedResultsControl implements Control {
