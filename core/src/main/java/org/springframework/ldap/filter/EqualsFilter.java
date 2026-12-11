@@ -16,6 +16,8 @@
 
 package org.springframework.ldap.filter;
 
+import org.springframework.util.Assert;
+
 /**
  * A filter for 'equals'. The following code:
  *
@@ -46,6 +48,7 @@ public class EqualsFilter extends CompareFilter {
 	 * octets supplied.
 	 * @param attribute Name of attribute in filter.
 	 * @param value The binary value of the attribute in the filter.
+	 * @throws IllegalArgumentException if the value is null
 	 * @since 4.3
 	 */
 	public EqualsFilter(String attribute, byte[] value) {
@@ -57,6 +60,7 @@ public class EqualsFilter extends CompareFilter {
 	}
 
 	private static String filterEncode(byte[] value) {
+		Assert.notNull(value, "value cannot be null");
 		StringBuilder encodedValue = new StringBuilder(value.length * 3);
 		for (byte b : value) {
 			encodedValue.append('\\');
