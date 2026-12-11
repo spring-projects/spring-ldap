@@ -62,18 +62,28 @@ public interface ControlExchange<S extends Control, T extends Control> {
 	 * maintaining immutability. Some implementations may also update the request control
 	 * based on information from the response (such as copying a cookie for paged
 	 * results).
-	 * @param response the response control to include in the new exchange
+	 * <p>
+	 * A {@code null} response indicates that the server did not return a response
+	 * control. Implementations should then return an exchange without a response, or
+	 * throw an {@link IllegalArgumentException} if a missing response is not allowed for
+	 * the control type.
+	 * @param response the response control to include in the new exchange, or
+	 * {@code null} if there is none
 	 * @return a new {@link ControlExchange} with the response
 	 */
-	ControlExchange<S, T> withResponse(T response);
+	ControlExchange<S, T> withResponse(@Nullable T response);
 
 	/**
-	 * Returns an exchange when a response control is missing.
-	 * @return this exchange
-	 * @since 4.3.0
+	 * Creates a new exchange for the case where no response control was returned.
+	 * <p>
+	 * This is equivalent to calling {@link #withResponse(Control) withResponse(null)}.
+	 * @return a new {@link ControlExchange} without a response
+	 * @throws IllegalArgumentException if a missing response is not allowed for the
+	 * control type
+	 * @since 4.3
 	 */
 	default ControlExchange<S, T> withoutResponse() {
-		return this;
+		return withResponse(null);
 	}
 
 }

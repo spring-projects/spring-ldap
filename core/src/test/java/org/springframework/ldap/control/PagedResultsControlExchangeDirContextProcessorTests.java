@@ -138,7 +138,7 @@ class PagedResultsControlExchangeDirContextProcessorTests {
 
 		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
 
-		assertThatExceptionOfType(IllegalStateException.class)
+		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.tested.postProcess(this.ldapContextMock))
 			.withMessage("Cannot proceed without a response control when the request control is critical");
 	}
@@ -151,6 +151,23 @@ class PagedResultsControlExchangeDirContextProcessorTests {
 		this.tested.postProcess(this.ldapContextMock);
 		assertThat(this.tested.getExchange().getResponse()).isNull();
 		assertThat(this.tested.hasMore()).isFalse();
+	}
+
+	@Test
+	void withoutResponseWhenNonCriticalThenDropsCookieAndStaysNonCritical() {
+
+		PagedResultsResponseControl response = mock();
+		given(response.getCookie()).willReturn(new byte[] { 1, 2, 3 });
+		PagedResultsControlExchange withCookie = new PagedResultsControlExchange(20, false).withResponse(response);
+
+		ControlExchange<PagedResultsControl, PagedResultsResponseControl> result = withCookie.withoutResponse();
+
+		assertThat(withCookie.getRequest().getEncodedValue())
+			.isNotEqualTo(new PagedResultsControlExchange(20, false).getRequest().getEncodedValue());
+		assertThat(result.getResponse()).isNull();
+		assertThat(result.getRequest().isCritical()).isFalse();
+		assertThat(result.getRequest().getEncodedValue())
+			.isEqualTo(new PagedResultsControlExchange(20, false).getRequest().getEncodedValue());
 	}
 
 	private void defaultCriticalPagedResultsControlExchangeDirContextProcessor() {
