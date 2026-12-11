@@ -67,4 +67,13 @@ public interface ControlExchange<S extends Control, T extends Control> {
 	 */
 	ControlExchange<S, T> withResponse(T response);
 
+	/**
+	 * Returns an exchange when a response control is missing.
+	 * @return this exchange
+	 * @since 4.3.0
+	 */
+	default ControlExchange<S, T> withoutResponse() {
+		return this;
+	}
+
 }

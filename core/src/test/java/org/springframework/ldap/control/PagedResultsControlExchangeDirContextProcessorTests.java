@@ -28,11 +28,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.mock;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -100,10 +98,9 @@ class PagedResultsControlExchangeDirContextProcessorTests {
 
 		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
 
-		given(this.ldapContextMock.getResponseControls()).willReturn(null);
-		ControlExchange<?, ?> exchange = spy(this.tested.getExchange());
 		this.tested.postProcess(this.ldapContextMock);
-		verify(exchange, times(0)).withResponse(any());
+		assertThat(this.tested.getExchange().getResponse()).isNull();
+		assertThat(this.tested.hasMore()).isFalse();
 	}
 
 	@Test
@@ -144,6 +141,42 @@ class PagedResultsControlExchangeDirContextProcessorTests {
 		assertThat(controls[0]).isInstanceOf(PagedResultsControl.class);
 		assertThat(this.tested.getExchange().getRequest()).isSameAs(controls[0]);
 		assertThat(this.tested.getExchange().getRequest().isCritical()).isFalse();
+	}
+
+	@Test
+	void postProcessWhenCriticalRequestAndNoResponseThenThrowsException() {
+
+		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
+
+		this.tested.setMissingResponseHandler(ControlExchange::withoutResponse);
+
+		assertThatExceptionOfType(IllegalStateException.class)
+			.isThrownBy(() -> this.tested.postProcess(this.ldapContextMock))
+			.withMessage("Cannot proceed without a response control when the request control is critical");
+	}
+
+	@Test
+	void postProcessWhenNonCriticalRequestAndNoResponseThenCompletes() throws Exception {
+
+		this.nonCriticalPagedResultsControlExchangeDirContextProcessor();
+
+		this.tested.setMissingResponseHandler(ControlExchange::withoutResponse);
+
+		this.tested.postProcess(this.ldapContextMock);
+		assertThat(this.tested.getExchange().getResponse()).isNull();
+		assertThat(this.tested.hasMore()).isFalse();
+	}
+
+	@Test
+	void postProcessWhenNoResponseAndCustomHandlerThenUsesCustomHandler() throws Exception {
+
+		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
+
+		ControlExchange<PagedResultsControl, PagedResultsResponseControl> replacement = mock();
+		this.tested.setMissingResponseHandler((ignored) -> replacement);
+
+		this.tested.postProcess(this.ldapContextMock);
+		assertThat(this.tested.getExchange()).isSameAs(replacement);
 	}
 
 	private void defaultCriticalPagedResultsControlExchangeDirContextProcessor() {
