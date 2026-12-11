@@ -94,16 +94,6 @@ class PagedResultsControlExchangeDirContextProcessorTests {
 	}
 
 	@Test
-	void postProcessWhenNoResponseThenIgnores() throws Exception {
-
-		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
-
-		this.tested.postProcess(this.ldapContextMock);
-		assertThat(this.tested.getExchange().getResponse()).isNull();
-		assertThat(this.tested.hasMore()).isFalse();
-	}
-
-	@Test
 	void postProcessWhenResponsesThenUsesPagedResultsResponseControl() throws Exception {
 
 		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
@@ -148,8 +138,6 @@ class PagedResultsControlExchangeDirContextProcessorTests {
 
 		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
 
-		this.tested.setMissingResponseHandler(ControlExchange::withoutResponse);
-
 		assertThatExceptionOfType(IllegalStateException.class)
 			.isThrownBy(() -> this.tested.postProcess(this.ldapContextMock))
 			.withMessage("Cannot proceed without a response control when the request control is critical");
@@ -160,23 +148,9 @@ class PagedResultsControlExchangeDirContextProcessorTests {
 
 		this.nonCriticalPagedResultsControlExchangeDirContextProcessor();
 
-		this.tested.setMissingResponseHandler(ControlExchange::withoutResponse);
-
 		this.tested.postProcess(this.ldapContextMock);
 		assertThat(this.tested.getExchange().getResponse()).isNull();
 		assertThat(this.tested.hasMore()).isFalse();
-	}
-
-	@Test
-	void postProcessWhenNoResponseAndCustomHandlerThenUsesCustomHandler() throws Exception {
-
-		this.defaultCriticalPagedResultsControlExchangeDirContextProcessor();
-
-		ControlExchange<PagedResultsControl, PagedResultsResponseControl> replacement = mock();
-		this.tested.setMissingResponseHandler((ignored) -> replacement);
-
-		this.tested.postProcess(this.ldapContextMock);
-		assertThat(this.tested.getExchange()).isSameAs(replacement);
 	}
 
 	private void defaultCriticalPagedResultsControlExchangeDirContextProcessor() {
