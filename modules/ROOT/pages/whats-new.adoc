@@ -8,3 +8,11 @@
 https://www.rfc-editor.org/rfc/rfc6331.html[RFC 6331] moved DIGEST-MD5 to historic, and IANA marked it obsolete.
 Use simple bind over TLS (`DefaultTlsDirContextAuthenticationStrategy` or an `ldaps://` URL) instead.
 See the https://github.com/spring-projects/spring-ldap-samples/issues/12[DefaultTls sample].
+
+[[whats-new-breaking-changes]]
+== Breaking Changes
+
+* https://github.com/spring-projects/spring-ldap/issues/1938[gh-1938] - `PagedResultsControlExchangeDirContextProcessor` now throws an `IllegalArgumentException` when a critical paged results request receives no paged results response control. Previously, this was logged and ignored, which could lead to truncated or repeating results.
+A missing response usually indicates a misconfiguration, such as a search that does not share a connection with the earlier pages (see xref:pooling.adoc[Pooling Support]) or a followed referral.
+If you cannot resolve the cause, construct the processor with `new PagedResultsControlExchangeDirContextProcessor(pageSize, false)` to make the request non-critical, in which case a missing response ends the paging.
+* `ControlExchange#withResponse` now accepts a `null` response, and the new `ControlExchange#withoutResponse` calls it with `null`. Custom `ControlExchange` implementations should handle `null`, which `ControlExchangeDirContextProcessor` now passes when the server returns no matching response control.

@@ -73,7 +73,7 @@ public class SortControlExchange implements ControlExchange<SortControl, SortRes
 	 * @param request the sort request control
 	 * @param response the sort response control
 	 */
-	SortControlExchange(SortControl request, SortResponseControl response) {
+	SortControlExchange(SortControl request, @Nullable SortResponseControl response) {
 		this.request = request;
 		this.response = response;
 	}
@@ -104,7 +104,7 @@ public class SortControlExchange implements ControlExchange<SortControl, SortRes
 	 * the response is not a {@link SortResponseControl}
 	 */
 	@Override
-	public SortControlExchange withResponse(SortResponseControl response) {
+	public SortControlExchange withResponse(@Nullable SortResponseControl response) {
 		return new SortControlExchange(this.request, response);
 	}
 
