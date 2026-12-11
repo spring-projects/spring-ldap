@@ -212,12 +212,12 @@ public class LdifParser implements Parser, InitializingBean {
 	}
 
 	public void open() throws IOException {
-		Assert.notNull(this.resource, "Resource must be set.");
+		Assert.notNull(this.resource, "resource cannot be null -- please provide one in the constructor");
 		this.reader = new BufferedReader(new InputStreamReader(this.resource.getInputStream()));
 	}
 
 	public boolean isReady() throws IOException {
-		Assert.notNull(this.reader, "A reader must be obtained: parser not open.");
+		Assert.notNull(this.reader, "the underlying resource is not open -- please call open()");
 		return this.reader.ready();
 	}
 
@@ -233,17 +233,17 @@ public class LdifParser implements Parser, InitializingBean {
 	}
 
 	public void reset() throws IOException {
-		Assert.notNull(this.reader, "A reader has not been obtained.");
+		Assert.notNull(this.reader, "the underlying resource is not open -- please call open()");
 		this.reader.reset();
 	}
 
 	public boolean hasMoreRecords() throws IOException {
-		Assert.notNull(this.reader, "A reader must be obtained: parser not open.");
+		Assert.notNull(this.reader, "the underlying resource is not open -- please call open()");
 		return this.reader.ready();
 	}
 
 	public LdapAttributes getRecord() throws IOException {
-		Assert.notNull(this.reader, "A reader must be obtained: parser not open.");
+		Assert.notNull(this.reader, "the underlying resource is not open -- please call open()");
 
 		if (!this.reader.ready()) {
 			LOG.debug("Reader not ready!");
