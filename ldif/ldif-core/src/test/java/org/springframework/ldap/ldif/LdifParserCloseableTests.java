@@ -32,24 +32,27 @@ import org.springframework.ldap.ldif.parser.LdifParser;
 import org.springframework.ldap.ldif.parser.Parser;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
- * Tests that {@link Parser} can be used in a try-with-resources statement, as
- * requested in gh-1936.
+ * Tests that {@link Parser} can be used in a try-with-resources statement, as requested
+ * in gh-1936.
  *
  * @author Huy Vu
  */
-public class LdifParserCloseableTests {
+class LdifParserCloseableTests {
 
-	private static final String LDIF = "dn: cn=Barbara Jensen, ou=Product Development, dc=airius, dc=com\n"
-			+ "objectclass: top\n"
-			+ "objectclass: person\n"
-			+ "cn: Barbara Jensen\n"
-			+ "sn: Jensen\n"
-			+ "\n";
+	private static final String LDIF = """
+			dn: cn=Barbara Jensen, ou=Product Development, dc=airius, dc=com
+			objectclass: top
+			objectclass: person
+			cn: Barbara Jensen
+			sn: Jensen
+
+			""";
 
 	@Test
-	public void parserCanBeUsedInTryWithResources() throws Exception {
+	void parserCanBeUsedInTryWithResources() throws Exception {
 		int count = 0;
 		try (Parser parser = new LdifParser(
 				new InputStreamResource(new ByteArrayInputStream(LDIF.getBytes(StandardCharsets.UTF_8))))) {
@@ -66,7 +69,7 @@ public class LdifParserCloseableTests {
 	}
 
 	@Test
-	public void tryWithResourcesClosesUnderlyingStreamForNonOpenResource() throws Exception {
+	void tryWithResourcesClosesUnderlyingStreamForNonOpenResource() throws Exception {
 		TrackingInputStream stream = new TrackingInputStream(
 				new ByteArrayInputStream(LDIF.getBytes(StandardCharsets.UTF_8)));
 		// Most Resource implementations (for example ClassPathResource and
@@ -85,6 +88,44 @@ public class LdifParserCloseableTests {
 			}
 		}
 		assertThat(stream.isClosed()).isTrue();
+	}
+
+	@Test
+	void closeWithoutOpenDoesNothing() throws Exception {
+		LdifParser parser = new LdifParser(new InputStreamResource(new ByteArrayInputStream(new byte[0])));
+		parser.close();
+	}
+
+	@Test
+	void closeIsIdempotent() throws Exception {
+		LdifParser parser = new LdifParser(
+				new InputStreamResource(new ByteArrayInputStream(LDIF.getBytes(StandardCharsets.UTF_8))));
+		parser.open();
+		parser.close();
+		parser.close();
+	}
+
+	@Test
+	void methodsRequireOpenParserAfterClose() throws Exception {
+		LdifParser parser = new LdifParser(
+				new InputStreamResource(new ByteArrayInputStream(LDIF.getBytes(StandardCharsets.UTF_8))));
+		parser.open();
+		parser.close();
+		assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(parser::hasMoreRecords)
+			.withMessageContaining("not open");
+		assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(parser::isReady)
+			.withMessageContaining("not open");
+		assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(parser::getRecord)
+			.withMessageContaining("not open");
+	}
+
+	@Test
+	void methodsRequireOpenParserBeforeOpen() {
+		LdifParser parser = new LdifParser(new InputStreamResource(new ByteArrayInputStream(new byte[0])));
+		assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(parser::hasMoreRecords)
+			.withMessageContaining("not open");
+		assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(parser::isReady)
+			.withMessageContaining("not open");
 	}
 
 	private static final class TrackingInputStream extends FilterInputStream {

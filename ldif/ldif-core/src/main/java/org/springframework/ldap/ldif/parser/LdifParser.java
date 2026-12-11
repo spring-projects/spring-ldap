@@ -217,12 +217,18 @@ public class LdifParser implements Parser, InitializingBean {
 	}
 
 	public boolean isReady() throws IOException {
+		Assert.notNull(this.reader, "A reader must be obtained: parser not open.");
 		return this.reader.ready();
 	}
 
 	public void close() throws IOException {
 		if (this.reader != null) {
-			this.reader.close();
+			try {
+				this.reader.close();
+			}
+			finally {
+				this.reader = null;
+			}
 		}
 	}
 
@@ -232,6 +238,7 @@ public class LdifParser implements Parser, InitializingBean {
 	}
 
 	public boolean hasMoreRecords() throws IOException {
+		Assert.notNull(this.reader, "A reader must be obtained: parser not open.");
 		return this.reader.ready();
 	}
 

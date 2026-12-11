@@ -52,6 +52,11 @@ public interface Parser extends Closeable {
 
 	/**
 	 * Closes the resource after parsing.
+	 * <p>
+	 * The underlying stream is always closed, regardless of what the {@link Resource}
+	 * reports from {@link Resource#isOpen()}. Once closed, the parser must be
+	 * {@link #open() reopened} before it can be used again. Calling this method on a
+	 * parser that was never opened, or that is already closed, has no effect.
 	 * @throws IOException if a problem is encountered while trying to close the resource.
 	 */
 	void close() throws IOException;
