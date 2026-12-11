@@ -19,6 +19,7 @@ package org.springframework.ldap.control;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import javax.naming.NamingException;
 import javax.naming.directory.DirContext;
@@ -29,6 +30,8 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
 import org.springframework.ldap.core.DirContextProcessor;
+import org.springframework.util.Assert;
+import org.springframework.util.ObjectUtils;
 
 /**
  * A generic {@link DirContextProcessor} implementation for managing LDAP request and
@@ -68,6 +71,8 @@ public class ControlExchangeDirContextProcessor<S extends Control, T extends Con
 
 	private final Consumer<DirContext> noResultResponseControlHandler = (ctx) -> this.log
 		.debug("Failed to find " + this.exchange.getRequest().getID() + " response control");
+
+	private UnaryOperator<ControlExchange<S, T>> missingResponseHandler = (exchange) -> this.exchange;
 
 	/**
 	 * Construct this {@link DirContextProcessor}, providing the {@link ControlExchange}
@@ -127,8 +132,8 @@ public class ControlExchangeDirContextProcessor<S extends Control, T extends Con
 			throw new IllegalArgumentException("ctx must be of type LdapContext");
 		}
 		Control[] responseControls = ldap.getResponseControls();
-		if (responseControls == null || responseControls.length == 0) {
-			this.noResultResponseControlHandler.accept(ctx);
+		if (ObjectUtils.isEmpty(responseControls)) {
+			this.handleMissingResponseControl(ctx);
 			return;
 		}
 		for (Control responseControl : responseControls) {
@@ -140,7 +145,7 @@ public class ControlExchangeDirContextProcessor<S extends Control, T extends Con
 				return;
 			}
 		}
-		this.noResultResponseControlHandler.accept(ctx);
+		this.handleMissingResponseControl(ctx);
 	}
 
 	/**
@@ -152,6 +157,25 @@ public class ControlExchangeDirContextProcessor<S extends Control, T extends Con
 	 */
 	public ControlExchange<S, T> getExchange() {
 		return this.exchange;
+	}
+
+	/**
+	 * Sets the handler to be applied when a response control is missing.
+	 * <p>
+	 * By default, the handler returns the current exchange. Applications can provide a
+	 * custom handler to change how missing response controls are handled.
+	 * @param missingResponseHandler the handler to apply to the current exchange
+	 * @since 4.3.0
+	 */
+	public void setMissingResponseHandler(UnaryOperator<ControlExchange<S, T>> missingResponseHandler) {
+
+		Assert.notNull(missingResponseHandler, "missingResponseHandler must not be null");
+		this.missingResponseHandler = missingResponseHandler;
+	}
+
+	private void handleMissingResponseControl(DirContext ctx) {
+		this.noResultResponseControlHandler.accept(ctx);
+		this.exchange = this.missingResponseHandler.apply(this.exchange);
 	}
 
 }
