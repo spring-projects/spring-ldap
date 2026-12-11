@@ -44,7 +44,7 @@ public interface ConditionCriteria {
 	 * such as {@code objectGUID} or {@code objectSid}. Each byte is escaped as
 	 * {@code \xx} in the resulting filter.
 	 * @param value the binary value to compare with.
-	 * @return an ContainerCriteria instance that can be used to continue append more
+	 * @return a ContainerCriteria instance that can be used to continue append more
 	 * criteria or as the LdapQuery instance to be used as instance to e.g.
 	 * {@link org.springframework.ldap.core.LdapOperations#search(LdapQuery, org.springframework.ldap.core.ContextMapper)}.
 	 * @since 4.3

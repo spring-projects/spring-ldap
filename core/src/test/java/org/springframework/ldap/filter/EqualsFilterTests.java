@@ -20,6 +20,7 @@ import com.gargoylesoftware.base.testing.EqualsTester;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
  * @author Adam Skogman
@@ -72,6 +73,11 @@ public class EqualsFilterTests {
 		EqualsFilter eqq = new EqualsFilter("objectGUID", new byte[0]);
 
 		assertThat(eqq.encode()).isEqualTo("(objectGUID=)");
+	}
+
+	@Test
+	public void constructWhenNullBinaryThenIllegalArgumentException() {
+		assertThatIllegalArgumentException().isThrownBy(() -> new EqualsFilter("objectGUID", (byte[]) null));
 	}
 
 	@Test
