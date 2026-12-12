@@ -43,6 +43,19 @@ public final class EqualsFilter extends CompareFilter {
 	}
 
 	/**
+	 * Constructor for binary values, such as {@code objectGUID} or {@code objectSid}.
+	 * Each byte of the value is escaped as {@code \xx}, so the filter matches the exact
+	 * octets supplied.
+	 * @param attribute Name of attribute in filter.
+	 * @param value The binary value of the attribute in the filter.
+	 * @throws IllegalArgumentException if the value is null
+	 * @since 4.3
+	 */
+	public EqualsFilter(String attribute, byte[] value) {
+		this(attribute, LdapEncoder.filterEncode(value), LdapEncoder.filterEncode(value));
+	}
+
+	/**
 	 * Convenience constructor for {@code String} value.
 	 * @param attribute The name of attribute in filter.
 	 * @param value The value of the attribute in the filter.

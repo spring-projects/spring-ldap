@@ -83,12 +83,13 @@ public abstract class CompareFilter extends AbstractFilter {
 			return false;
 		}
 
-		return Objects.equals(this.attribute, that.attribute) && Objects.equals(this.value, that.value);
+		return Objects.equals(this.attribute, that.attribute) && Objects.equals(this.value, that.value)
+				&& Objects.equals(this.operator, that.operator) && Objects.equals(this.encodedValue, that.encodedValue);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(this.attribute, this.value);
+		return Objects.hash(this.attribute, this.value, this.operator, this.encodedValue);
 	}
 
 }

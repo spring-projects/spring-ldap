@@ -35,9 +35,9 @@ public final class LdapEncoder {
 
 	private static final int HEX = 16;
 
-	private static String[] NAME_ESCAPE_TABLE = new String[96];
+	private static final @Nullable String[] NAME_ESCAPE_TABLE = new String[96];
 
-	private static String[] FILTER_ESCAPE_TABLE = new String['\\' + 1];
+	private static final String[] FILTER_ESCAPE_TABLE = new String['\\' + 1];
 
 	private static final int RFC2849_MAX_BASE64_CHARS_PER_LINE = 76;
 
@@ -122,6 +122,28 @@ public final class LdapEncoder {
 	}
 
 	/**
+	 * Escape a binary value for use in a filter. Every byte is encoded as a backslash
+	 * followed by its two-digit lowercase hexadecimal representation.
+	 * @param value the binary value of the attribute in the filter, must not be
+	 * {@code null}
+	 * @return a properly escaped representation of the supplied value.
+	 * @throws IllegalArgumentException if the value is {@code null}
+	 * @since 4.3
+	 */
+	public static String filterEncode(byte[] value) {
+
+		Assert.notNull(value, "value cannot be null");
+
+		StringBuilder encodedValue = new StringBuilder(value.length * 3);
+		for (byte b : value) {
+			encodedValue.append('\\');
+			encodedValue.append(Character.forDigit((b >> 4) & 0xf, 16));
+			encodedValue.append(Character.forDigit(b & 0xf, 16));
+		}
+		return encodedValue.toString();
+	}
+
+	/**
 	 * LDAP Encodes a value for use with a DN. Escapes for LDAP, not JNDI!
 	 *
 	 * <br>
@@ -139,7 +161,7 @@ public final class LdapEncoder {
 	 * @param value the value to escape.
 	 * @return The escaped value.
 	 */
-	public static @Nullable String nameEncode(String value) {
+	public static @Nullable String nameEncode(@Nullable String value) {
 
 		if (value == null) {
 			return null;
@@ -181,12 +203,13 @@ public final class LdapEncoder {
 
 	/**
 	 * Decodes a value. Converts escaped chars to ordinary chars.
-	 * @param value Trimmed value, so no leading an trailing blanks, except an escaped
+	 * @param value Trimmed value, so no leading a trailing blanks, except an escaped
 	 * space last.
 	 * @return The decoded value as a string.
-	 * @throws BadLdapGrammarException
+	 * @throws BadLdapGrammarException if the value ends with an unterminated backslash or
+	 * contains an incomplete escape sequence
 	 */
-	public static @Nullable String nameDecode(String value) throws BadLdapGrammarException {
+	public static @Nullable String nameDecode(@Nullable String value) throws BadLdapGrammarException {
 
 		if (value == null) {
 			return null;
@@ -240,7 +263,7 @@ public final class LdapEncoder {
 	/**
 	 * Converts an array of bytes into a Base64 encoded string according to the rules for
 	 * converting LDAP Attributes in RFC2849.
-	 * @param val
+	 * @param val the bytes to encode, must not be {@code null}
 	 * @return A string containing a lexical representation of base64Binary wrapped around
 	 * 76 characters.
 	 * @throws IllegalArgumentException if <tt>val</tt> is null.
@@ -254,7 +277,7 @@ public final class LdapEncoder {
 		int length = encoded.length();
 		StringBuilder sb = new StringBuilder(length + length / RFC2849_MAX_BASE64_CHARS_PER_LINE);
 
-		for (int i = 0, len = length; i < len; i++) {
+		for (int i = 0; i < length; i++) {
 			sb.append(encoded.charAt(i));
 
 			if ((i + 1) % RFC2849_MAX_BASE64_CHARS_PER_LINE == 0) {
@@ -268,7 +291,7 @@ public final class LdapEncoder {
 
 	/**
 	 * Converts the Base64 encoded string argument into an array of bytes.
-	 * @param val
+	 * @param val the Base64 encoded string, must not be {@code null}
 	 * @return An array of bytes represented by the string argument.
 	 * @throws IllegalArgumentException if <tt>val</tt> is null or does not conform to
 	 * lexical value space defined in XML Schema Part 2: Datatypes for xsd:base64Binary.
@@ -279,12 +302,12 @@ public final class LdapEncoder {
 
 		int length = val.length();
 		StringBuilder sb = new StringBuilder(length);
-		for (int i = 0, len = length; i < len; i++) {
+		for (int i = 0; i < length; i++) {
 
 			char c = val.charAt(i);
 
 			if (c == '\n') {
-				if (i + 1 < len && val.charAt(i + 1) == ' ') {
+				if (i + 1 < length && val.charAt(i + 1) == ' ') {
 					i++;
 				}
 				continue;
