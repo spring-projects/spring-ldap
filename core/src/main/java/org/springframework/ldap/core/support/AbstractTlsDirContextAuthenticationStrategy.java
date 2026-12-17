@@ -108,6 +108,17 @@ public abstract class AbstractTlsDirContextAuthenticationStrategy implements Dir
 		this.sslSocketFactory = sslSocketFactory;
 	}
 
+	/**
+	 * Copy the TLS settings of this strategy to another one, so that a strategy derived
+	 * from this one negotiates TLS in exactly the same way.
+	 * @param target the strategy to copy the settings to
+	 */
+	void copyTlsSettingsTo(AbstractTlsDirContextAuthenticationStrategy target) {
+		target.hostnameVerifier = this.hostnameVerifier;
+		target.shutdownTlsGracefully = this.shutdownTlsGracefully;
+		target.sslSocketFactory = this.sslSocketFactory;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 *

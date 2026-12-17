@@ -125,8 +125,22 @@ You can specify an alternative authentication mechanism by supplying a `DirConte
 ===== TLS
 
 Spring LDAP provides two different configuration options for LDAP servers that require TLS secure channel communication: `DefaultTlsDirContextAuthenticationStrategy` and `ExternalTlsDirContextAuthenticationStrategy`.
-Both implementations negotiate a TLS channel on the target connection, but they differ in the actual authentication mechanism.
-Where `DefaultTlsDirContextAuthenticationStrategy` applies SIMPLE authentication on the secure channel (by using the specified `username` and `password`), the `ExternalTlsDirContextAuthenticationStrategy` uses EXTERNAL SASL authentication, applying a client certificate that is configured by using system properties for authentication.
+Both implementations negotiate a TLS channel on the target connection, but they differ in the actual authentication mechanism and in what they are for.
+
+`DefaultTlsDirContextAuthenticationStrategy` applies SIMPLE authentication on the secure channel (by using the specified `username` and `password`).
+Use it when the connection authenticates a user, such as the contexts that `LdapTemplate#authenticate` and `ContextSource#getContext(principal, credentials)` create.
+
+`ExternalTlsDirContextAuthenticationStrategy` uses EXTERNAL SASL authentication, applying a client certificate that is configured by using system properties for authentication.
+It is intended for the connection that your application makes to the LDAP server (the contexts that a `ContextSource` returns from `getReadOnlyContext` and `getReadWriteContext`).
+The client certificate identifies your application, not a user, so this strategy ignores any user DN and password (and logs a warning the first time that it is given one).
+
+WARNING: An `ExternalTlsDirContextAuthenticationStrategy` cannot verify a user's password.
+Do not rely on it to authenticate users.
+Configure authentication of users with a `DefaultTlsDirContextAuthenticationStrategy` (or a `SimpleDirContextAuthenticationStrategy`) instead.
+
+Since Spring LDAP 2.4.8, a `ContextSource` that is configured with an `ExternalTlsDirContextAuthenticationStrategy` authenticates users (for example, when you call `LdapTemplate#authenticate` or `ContextSource#getContext(principal, credentials)`) with a `DefaultTlsDirContextAuthenticationStrategy` that has the same TLS settings (socket factory, hostname verifier, and `shutdownTlsGracefully`), so that the user's password is verified with a SIMPLE bind on the secure channel.
+To use a different strategy to authenticate users, call `AbstractContextSource#setPrincipalAuthenticationStrategy`.
+Doing so with an `ExternalTlsDirContextAuthenticationStrategy` is rejected.
 
 Since different LDAP server implementations respond differently to explicit shutdown of the TLS channel (some servers require the connection be shut down gracefully, while others do not support it), the TLS `DirContextAuthenticationStrategy` implementations support specifying the shutdown behavior by using the `shutdownTlsGracefully` parameter. If this property is set to `false` (the default), no explicit TLS shutdown happens. If it is `true`, Spring LDAP tries to shut down the TLS channel gracefully before closing the target context.
 

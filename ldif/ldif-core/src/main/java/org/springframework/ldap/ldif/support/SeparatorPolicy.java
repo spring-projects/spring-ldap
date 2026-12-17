@@ -16,6 +16,8 @@
 
 package org.springframework.ldap.ldif.support;
 
+import java.util.regex.Pattern;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,8 +32,10 @@ import org.springframework.util.StringUtils;
  * identifies the line type from the input.
  *
  * @author Keith Barlow
- *
+ * @deprecated in favor of {@link org.springframework.ldap.ldif.parser.StrictLdifParser},
+ * which does not need it
  */
+@Deprecated(since = "4.0.8")
 public class SeparatorPolicy {
 
 	private static Logger log = LoggerFactory.getLogger(SeparatorPolicy.class);
@@ -40,7 +44,8 @@ public class SeparatorPolicy {
 	 * Line Identification Patterns.
 	 */
 
-	private static final String VERSION_IDENTIFIER = "^version: [0-9]+(\\.[0-9]*){0,1}$";
+	private static final Pattern VERSION_IDENTIFIER = Pattern.compile("^version: [0-9]+(\\.[0-9]*){0,1}$",
+			Pattern.CASE_INSENSITIVE);
 
 	private static final String CONTROL = "control:";
 
@@ -50,7 +55,7 @@ public class SeparatorPolicy {
 
 	private static final String COMMENT = "#";
 
-	private static final String NEW_RECORD = "^dn:.*$";
+	private static final Pattern NEW_RECORD = Pattern.compile("^dn:.*$", Pattern.CASE_INSENSITIVE);
 
 	private boolean record = false;
 
@@ -84,12 +89,12 @@ public class SeparatorPolicy {
 
 			}
 			else {
-				if (line.startsWith(CONTROL)) {
+				if (startsWithIgnoreCase(line, CONTROL)) {
 					this.skip = true;
 					return LineIdentifier.Control;
 
 				}
-				else if (line.startsWith(CHANGE_TYPE)) {
+				else if (startsWithIgnoreCase(line, CHANGE_TYPE)) {
 					this.skip = true;
 					return LineIdentifier.ChangeType;
 
@@ -109,12 +114,12 @@ public class SeparatorPolicy {
 			}
 		}
 		else {
-			if (StringUtils.hasLength(line) && line.matches(VERSION_IDENTIFIER) && !this.skip) {
+			if (StringUtils.hasLength(line) && VERSION_IDENTIFIER.matcher(line).matches() && !this.skip) {
 				// Version Identifiers are ignored by parser.
 				return LineIdentifier.VersionIdentifier;
 
 			}
-			else if (StringUtils.hasLength(line) && line.matches(NEW_RECORD)) {
+			else if (StringUtils.hasLength(line) && NEW_RECORD.matcher(line).matches()) {
 				this.record = true;
 				this.skip = false;
 				return LineIdentifier.NewRecord;
@@ -124,6 +129,12 @@ public class SeparatorPolicy {
 				return LineIdentifier.Void;
 			}
 		}
+	}
+
+	private static boolean startsWithIgnoreCase(String line, String prefix) {
+		// attribute descriptions, and so the keywords that look like them, are not case
+		// sensitive
+		return line.regionMatches(true, 0, prefix, 0, prefix.length());
 	}
 
 }

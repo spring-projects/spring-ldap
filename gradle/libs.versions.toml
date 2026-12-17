@@ -1,5 +1,5 @@
 [versions]
-org-springframework = "7.0.11"
+org-springframework = "7.0.12"
 org-springframework-data = "2025.0.13"
 org-springframework-security = "6.5.11"
 org-junit = "6.0.3"
@@ -8,8 +8,8 @@ org-mockito = "5.20.0"
 org-aspectj = "1.9.27"
 org-slf4j = "2.0.20"
 org-apache-directory-server = "1.5.5"
-io-micrometer = "1.16.9"
-io-micrometer-tracing = "1.6.9"
+io-micrometer = "1.16.10"
+io-micrometer-tracing = "1.6.10"
 io-spring-javaformat = "0.0.48"
 io-spring-security = "1.1.10"
 
@@ -51,6 +51,7 @@ org-apache-httpcomponents-httpclient = "org.apache.httpcomponents:httpclient:4.5
 org-aspectj-aspectjrt = { module = "org.aspectj:aspectjrt", version.ref = "org-aspectj" }
 org-aspectj-aspectjweaver = { module = "org.aspectj:aspectjweaver", version.ref = "org-aspectj" }
 org-assertj-assertj-core = "org.assertj:assertj-core:3.27.7"
+org-awaitility-awaitility = "org.awaitility:awaitility:4.2.2"
 org-easymock-easymock = "org.easymock:easymock:2.5.2"
 org-freemarker-freemarker = "org.freemarker:freemarker:2.3.35"
 org-hibernate-hibernate-core-jakarta = "org.hibernate:hibernate-core-jakarta:5.6.15.Final"
