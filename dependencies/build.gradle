@@ -54,6 +54,7 @@ dependencies {
 		api libs.org.aspectj.aspectjrt
 		api libs.org.aspectj.aspectjweaver
 		api libs.org.assertj.assertj.core
+		api libs.org.awaitility.awaitility
 		api libs.org.freemarker.freemarker
 		api libs.org.hibernate.hibernate.core.jakarta
 		api libs.org.hsqldb.hsqldb
