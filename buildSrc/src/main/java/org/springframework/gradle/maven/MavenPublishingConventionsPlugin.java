@@ -1,3 +1,8 @@
+/*
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
+ */
+
 package org.springframework.gradle.maven;
 
 import org.gradle.api.Action;
@@ -9,7 +14,6 @@ import org.gradle.api.publish.PublishingExtension;
 import org.gradle.api.publish.maven.MavenPom;
 import org.gradle.api.publish.maven.MavenPomDeveloperSpec;
 import org.gradle.api.publish.maven.MavenPomIssueManagement;
-import org.gradle.api.publish.maven.MavenPomLicenseSpec;
 import org.gradle.api.publish.maven.MavenPomOrganization;
 import org.gradle.api.publish.maven.MavenPomScm;
 import org.gradle.api.publish.maven.MavenPublication;
@@ -34,7 +38,6 @@ public class MavenPublishingConventionsPlugin implements Plugin<Project> {
 		pom.getName().set(project.provider(project::getName));
 		pom.getDescription().set(project.provider(project::getDescription));
 		pom.organization(this::customizeOrganization);
-		pom.licenses(this::customizeLicences);
 		pom.developers(this::customizeDevelopers);
 		pom.scm(this::customizeScm);
 		pom.issueManagement(this::customizeIssueManagement);
@@ -43,13 +46,6 @@ public class MavenPublishingConventionsPlugin implements Plugin<Project> {
 	private void customizeOrganization(MavenPomOrganization organization) {
 		organization.getName().set("Pivotal Software, Inc.");
 		organization.getUrl().set("https://spring.io");
-	}
-
-	private void customizeLicences(MavenPomLicenseSpec licences) {
-		licences.license((licence) -> {
-			licence.getName().set("Apache License, Version 2.0");
-			licence.getUrl().set("https://www.apache.org/licenses/LICENSE-2.0");
-		});
 	}
 
 	private void customizeDevelopers(MavenPomDeveloperSpec developers) {
