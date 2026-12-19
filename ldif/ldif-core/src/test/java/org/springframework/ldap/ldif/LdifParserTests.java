@@ -47,6 +47,7 @@ import static org.assertj.core.api.Assertions.fail;
  * @author Keith Barlow
  *
  */
+@SuppressWarnings("deprecation")
 public class LdifParserTests {
 
 	private static Logger log = LoggerFactory.getLogger(LdifParserTests.class);

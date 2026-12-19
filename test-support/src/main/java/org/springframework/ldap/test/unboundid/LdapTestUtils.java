@@ -44,7 +44,7 @@ import org.springframework.ldap.UncategorizedLdapException;
 import org.springframework.ldap.core.ContextSource;
 import org.springframework.ldap.core.LdapAttributes;
 import org.springframework.ldap.core.support.DefaultDirObjectFactory;
-import org.springframework.ldap.ldif.parser.LdifParser;
+import org.springframework.ldap.ldif.parser.StrictLdifParser;
 import org.springframework.ldap.support.LdapUtils;
 
 /**
@@ -209,21 +209,19 @@ public final class LdapTestUtils {
 		try {
 			LdapName baseDn = (LdapName) context.getEnvironment().get(DefaultDirObjectFactory.JNDI_ENV_BASE_PATH_KEY);
 
-			LdifParser parser = new LdifParser(ldifFile);
-			parser.open();
-			while (parser.hasMoreRecords()) {
-				LdapAttributes record = parser.getRecord();
+			try (StrictLdifParser parser = StrictLdifParser.withInputStream(ldifFile.getInputStream()).build()) {
+				for (LdapAttributes record : parser) {
+					LdapName dn = record.getName();
 
-				LdapName dn = record.getName();
+					if (baseDn != null) {
+						dn = LdapUtils.removeFirst(dn, baseDn);
+					}
 
-				if (baseDn != null) {
-					dn = LdapUtils.removeFirst(dn, baseDn);
+					if (!rootNode.isEmpty()) {
+						dn = LdapUtils.prepend(dn, rootNode);
+					}
+					context.bind(dn, null, record);
 				}
-
-				if (!rootNode.isEmpty()) {
-					dn = LdapUtils.prepend(dn, rootNode);
-				}
-				context.bind(dn, null, record);
 			}
 		}
 		catch (Exception ex) {

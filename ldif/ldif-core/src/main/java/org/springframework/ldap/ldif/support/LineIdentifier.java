@@ -20,8 +20,11 @@ package org.springframework.ldap.ldif.support;
  * Enumeration declaring possible event types when parsing LDIF files.
  *
  * @author Keith Barlow
+ * @deprecated in favor of {@link org.springframework.ldap.ldif.parser.StrictLdifParser},
+ * which does not need it
  */
 
+@Deprecated(since = "4.0.8")
 public enum LineIdentifier {
 
 	/**

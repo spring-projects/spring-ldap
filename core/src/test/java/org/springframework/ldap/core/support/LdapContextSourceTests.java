@@ -20,6 +20,10 @@ import java.util.HashMap;
 import java.util.Hashtable;
 
 import javax.naming.Context;
+import javax.naming.directory.DirContext;
+import javax.naming.ldap.LdapContext;
+import javax.naming.ldap.StartTlsRequest;
+import javax.naming.ldap.StartTlsResponse;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +33,11 @@ import org.springframework.ldap.support.LdapUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 /**
  * Unit tests for the LdapContextSource class.
@@ -200,6 +209,48 @@ public class LdapContextSourceTests {
 		this.tested.setUrl("ldap://ldap2.example.com:389");
 		env = this.tested.getAnonymousEnv();
 		assertThat(env.get(Context.PROVIDER_URL)).isEqualTo("ldap://ldap2.example.com:389/dc=example,dc=se");
+	}
+
+	@Test
+	public void testGetReadOnlyContextWhenAnonymousReadOnlyThenPerformsAfterContextCreationSteps() throws Exception {
+		DirContext context = mock(DirContext.class);
+		DirContext processed = mock(DirContext.class);
+		DirContextAuthenticationStrategy strategy = mock(DirContextAuthenticationStrategy.class);
+		doReturn(new Hashtable<String, Object>()).when(context).getEnvironment();
+		given(strategy.processContextAfterCreation(context, "", "")).willReturn(processed);
+		this.tested = contextSourceReturning(context);
+		this.tested.setUrl("ldap://ldap.example.com:389");
+		this.tested.setAnonymousReadOnly(true);
+		this.tested.setAuthenticationStrategy(strategy);
+		this.tested.afterPropertiesSet();
+
+		assertThat(this.tested.getReadOnlyContext()).isSameAs(processed);
+	}
+
+	@Test
+	public void testGetReadOnlyContextWhenAnonymousReadOnlyAndTlsStrategyThenNegotiatesStartTls() throws Exception {
+		LdapContext context = mock(LdapContext.class);
+		StartTlsResponse tlsResponse = mock(StartTlsResponse.class);
+		doReturn(new Hashtable<String, Object>()).when(context).getEnvironment();
+		given(context.extendedOperation(any(StartTlsRequest.class))).willReturn(tlsResponse);
+		this.tested = contextSourceReturning(context);
+		this.tested.setUrl("ldap://ldap.example.com:389");
+		this.tested.setAuthenticationStrategy(new DefaultTlsDirContextAuthenticationStrategy());
+		this.tested.afterPropertiesSet();
+		assertThat(this.tested.isAnonymousReadOnly()).isTrue();
+
+		this.tested.getReadOnlyContext();
+
+		verify(context).extendedOperation(any(StartTlsRequest.class));
+	}
+
+	private static LdapContextSource contextSourceReturning(final DirContext context) {
+		return new LdapContextSource() {
+			@Override
+			protected DirContext getDirContextInstance(Hashtable<String, Object> environment) {
+				return context;
+			}
+		};
 	}
 
 }

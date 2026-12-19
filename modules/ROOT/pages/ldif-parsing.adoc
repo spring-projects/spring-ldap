@@ -3,9 +3,9 @@
 
 LDAP Directory Interchange Format (LDIF) files are the standard medium for describing directory data in a flat-file format. The most common uses of this format include information transfer and archival. However, the standard also defines a way to describe modifications to stored data in a flat-file format. LDIFs of this later type are typically referred to as _changetype_ or _modify_ LDIFs.
 
-The `org.springframework.ldap.ldif` package provides the classes needed to parse LDIF files and deserialize them into tangible objects. The `LdifParser` is the main class of the `org.springframework.ldap.ldif` package and is capable of parsing files that comply with RFC 2849. This class reads lines from a resource and assembles them into an `LdapAttributes` object.
+The `org.springframework.ldap.ldif` package provides the classes needed to parse LDIF files and deserialize them into tangible objects. The `StrictLdifParser` is the main class of the `org.springframework.ldap.ldif` package. It reads LDIF that complies with RFC 2849 and assembles each record into an `LdapAttributes` object. When the input does not comply, it throws an exception that names the line.
 
-NOTE: The `LdifParser` currently ignores _changetype_ LDIF entries, as their usefulness in the context of an application has yet to be determined.
+NOTE: The `StrictLdifParser` reads _content_ records. It does not read _changetype_ records, and it rejects them.
 
 [[object-representation]]
 == Object Representation
@@ -21,35 +21,113 @@ Two classes in the `org.springframework.ldap.core` package provide the means to 
 [[the-parser]]
 == The Parser
 
-The `Parser` interface provides the foundation for operation and employs three supporting policy definitions:
+The `Parser` interface provides the foundation for operation. Its implementation, `org.springframework.ldap.ldif.parser.StrictLdifParser`, reads an `InputStream` one character at a time, so the time it takes grows with the size of the stream. You create one with a builder, and you close it to close the stream. It is `Iterable`, so you can read its records with a `for` loop:
 
-* `SeparatorPolicy`: Establishes the mechanism by which lines are assembled into attributes.
-* `AttributeValidationPolicy`: Ensures that attributes are correctly structured prior to parsing.
-* `Specification`: Provides a mechanism by which object structure can be validated after assembly.
+[source,java]
+----
+try (StrictLdifParser parser = StrictLdifParser.withInputStream(inputStream).build()) {
+	for (LdapAttributes record : parser) {
+		// ...
+	}
+}
+----
 
+It can be iterated once: an iterator reads the records that are left. To read the records as a `Stream`, use `StreamSupport.stream(parser.spliterator(), false)`.
 
-The default implementations of these interfaces are as follows:
+None of its methods throws a checked exception: an `IOException` is thrown as an `UncheckedIOException`. It also has the methods `hasMoreRecords` and `getRecord`, which return `false` and `null` only when there are no more records.
 
-* `org.springframework.ldap.ldif.parser.LdifParser`
-* `org.springframework.ldap.ldif.support.SeparatorPolicy`
-* `org.springframework.ldap.ldif.support.DefaultAttributeValidationPolicy`
-* `org.springframework.ldap.schema.DefaultSchemaSpecification`
+The `StrictLdifParser` is a `Parser` so that code that uses a `Parser` can use it, but it is ready to read as soon as it is built. Its `open` method does nothing, and its `setResource`, `setCaseInsensitive` and `reset` methods throw an `UnsupportedOperationException`.
 
-Together, these four classes parse a resource line by line and translate the data into `LdapAttributes` objects.
+The stream is read as UTF-8, as RFC 2849 requires. The parser accepts the forms that the RFC allows:
 
-The `SeparatorPolicy` determines how individual lines read from the source file should be interpreted, as the LDIF specification lets attributes span multiple lines. The default policy assesses lines in the context of the order in which they were read to determine the nature of the line in consideration. _control_ attributes and _changetype_ records are ignored.
+* an optional `version: 1` first line, comments (a comment can be folded, in which case the lines that follow it are part of it), and lines folded with a leading space;
+* a `dn:` line, or a base-64 encoded `dn::` line, followed by attributes, with records separated by blank lines;
+* values, base-64 encoded values (`::`) and URLs (`:<`), which are not fetched;
+* lines that end in LF or CRLF.
 
-The `DefaultAttributeValidationPolicy` uses REGEX expressions to ensure that each attribute conforms to a valid attribute format (according to RFC 2849) once parsed. If an attribute fails validation, an `InvalidAttributeFormatException` is logged, and the record is skipped (the parser returns `null`).
+It rejects what the RFC does not allow, with an `InvalidRecordFormatException` or an `InvalidAttributeFormatException`:
+
+* a record that does not start with a `dn:` line, that has more than one, or that has no attributes;
+* a line that ends in anything but LF or CRLF, input that is not valid UTF-8, and a byte order mark;
+* a `version` that is not `1` or that is not the first line;
+* a _changetype_ or _control_ line;
+* an attribute description, option, value, base-64 value or URL that does not have the form the RFC gives it, including a value that is not encoded and that starts with a colon or a less-than sign, or that contains NUL or another control character other than a tab, or U+0085, U+2028 or U+2029, which some readers treat as line breaks.
+
+[[parser-options]]
+=== Options
+
+The builder has these options:
+
+[cols="2,1,4"]
+|===
+| Option | Default | Effect
+
+| `caseSensitive`
+| `false`
+| Whether the attribute IDs of the `LdapAttributes` that it returns are case sensitive.
+
+| `maxAttributeLength`
+| 16,777,216
+| The longest value, in characters, once its folded lines are joined, including its description (the ID and the options) and the colon. A longer one is rejected, as is a longer line.
+
+| `maxRecordLength`
+| 134,217,728
+| The longest record, in characters: the `dn:` line and every attribute, once their folded lines are joined. This bounds an attribute that has many values, since the values of attributes with the same name are collected in one attribute.
+
+| `requireBase64ForNonAscii`
+| `false`
+| Whether a value that has characters that are not ASCII has to be base-64 encoded, as the RFC requires. When it is `false`, such a value can be written as it is, as UTF-8, which is how many writers do. Whatever it is, a value that is not encoded cannot have the line-break characters above.
+
+| `recordValidator`
+| accepts every record
+| A `Predicate<LdapAttributes>` that each record has to pass once it is read. A record that fails it is rejected with an `InvalidRecordFormatException`.
+|===
+
+[[parser-deviations]]
+=== Where the Parser Deviates from RFC 2849
+
+"Strict" means that the parser never repairs, skips or guesses: input that has more than one reading is rejected, where a more lenient reader would pick one. It does not mean that it implements the whole grammar of the RFC. These are the places where it differs.
+
+It is stricter than the RFC in these ways:
+
+* A value that is not base-64 encoded cannot end with a space, which readers disagree about keeping.
+* A value that is not base-64 encoded cannot have a control character other than a tab, or U+0085, U+2028 or U+2029. Some readers treat them as line breaks, though the RFC allows the control characters.
+* The length of a value and of a record is limited, which the RFC does not do.
+
+It is more lenient than the RFC in these ways:
+
+* A `version: 1` line, which the RFC requires, is optional.
+* A value that is not base-64 encoded can have characters that are not ASCII, as UTF-8, unless `requireBase64ForNonAscii` is `true`.
+* A numeric object identifier can have any number of dots, where the grammar of the RFC has one, and a URL can be any absolute URI.
+
+It does not keep everything that it reads, because of what an `LdapAttributes` can represent:
+
+* A value that an attribute has more than once is kept once.
+* The values of attributes that have the same name are collected in one attribute, whatever their options, and the attribute has the options of the first one. For example, `cn` and `cn;lang-en` are one attribute, as they are not in LDAP.
+
+[[using-parsed-records]]
+=== Using Parsed Records
+
+If your application makes decisions about LDIF content that comes from a source it does not trust, base them on the records that `StrictLdifParser` returns rather than on the raw text.
 
 [[schema-validation]]
-== Schema Validation
+== Record Validation
 
-A mechanism for validating parsed objects against a schema is available through the `Specification` interface in the `org.springframework.ldap.schema` package. The `DefaultSchemaSpecification` does not do any validation and is available for instances where records are known to be valid and need not be checked. This option saves the performance penalty that validation imposes. The `BasicSchemaSpecification` applies basic checks, such as ensuring DN and object class declarations have been provided. Currently, validation against an actual schema requires implementation of the `Specification` interface.
+A record can be validated once it has been read, by a `Predicate<LdapAttributes>` that you set with `recordValidator`. For example, to require every record to have an object class:
+
+[source,java]
+----
+StrictLdifParser parser = StrictLdifParser.withInputStream(inputStream)
+	.recordValidator((record) -> record.get("objectClass") != null)
+	.build();
+----
+
+A record that fails it is rejected with an `InvalidRecordFormatException`. Validation against an actual schema requires you to implement the predicate.
 
 [[spring-batch-integration]]
 == Spring Batch Integration
 
-While the `LdifParser` can be employed by any application that requires parsing of LDIF files, Spring offers a batch processing framework that offers many file-processing utilities for parsing delimited files such as CSV. The `org.springframework.ldap.ldif.batch` package offers the classes needed to use the `LdifParser` as a valid configuration option in the Spring Batch framework.
+While the `StrictLdifParser` can be employed by any application that requires parsing of LDIF files, Spring offers a batch processing framework that offers many file-processing utilities for parsing delimited files such as CSV. The `org.springframework.ldap.ldif.batch` package offers the classes needed to use LDIF parsing as a valid configuration option in the Spring Batch framework.
 There are five classes in this package. Together, they offer three basic use cases:
 
 * Reading LDIF records from a file and returning an `LdapAttributes` object.
@@ -63,5 +141,7 @@ You can use `MappingLdifReader` to map LDIF objects directly to any POJO. This c
 You can implement `RecordCallbackHandler` and provide the implementation to either reader. You can use this handler to operate on skipped records. See the https://docs.spring.io/spring-batch/docs/current/api/org/springframework/batch/item/ldif/RecordCallbackHandler.html[Spring Batch API documentation] for more information.
 
 The last member of this package, the `LdifAggregator`, can be used to write LDIF records to a file. This class invokes the `toString()` method of the `LdapAttributes` object.
+
+NOTE: `LdapAttributes.toString()` is deprecated and is not a general-purpose LDIF writer. It writes any attribute value that is not safe to put on one line (for example, one that contains a line break or starts with a space, a colon, or a less-than sign) base-64 encoded, as RFC 2849 requires. It does not validate attribute IDs, so those must come from a trusted source.
 
 
