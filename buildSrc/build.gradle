@@ -86,6 +86,7 @@ dependencies {
     implementation libs.io.spring.javaformat.spring.javaformat.gradle.plugin
     implementation 'io.spring.nullability:io.spring.nullability.gradle.plugin:0.0.18'
     implementation libs.io.spring.gradle.spring.security.project.plugin
+    implementation 'io.spring.gradle.conventions:spring-conventions-plugin:0.0.1'
     implementation libs.io.spring.gradle.spring.security.release.plugin
     implementation libs.io.spring.nohttp.nohttp.gradle
     implementation 'net.sourceforge.htmlunit:htmlunit:2.70.0'
