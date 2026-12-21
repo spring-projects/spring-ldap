@@ -2,7 +2,7 @@ version: 2
 updates:
   - package-ecosystem: gradle
     target-branch: main
-    milestone: 125 # main
+    milestone: 133 # main
     directory: /
     schedule:
       interval: weekly
@@ -18,7 +18,7 @@ updates:
           - version-update:semver-major
   - package-ecosystem: npm
     target-branch: main
-    milestone: 125 # main
+    milestone: 133 # main
     directory: /
     schedule:
       interval: weekly
@@ -27,7 +27,7 @@ updates:
       - 'in: docs'
   - package-ecosystem: github-actions
     target-branch: main
-    milestone: 125 # main
+    milestone: 133 # main
     directory: /
     schedule:
       interval: weekly
