@@ -7,10 +7,12 @@ package org.springframework.ldap.pool2.factory;
 
 import java.util.concurrent.atomic.AtomicReference;
 
+import javax.naming.NamingException;
 import javax.naming.directory.DirContext;
 import javax.naming.ldap.Control;
 import javax.naming.ldap.LdapContext;
 import javax.naming.ldap.PagedResultsControl;
+import javax.naming.ldap.StartTlsRequest;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,9 +20,12 @@ import org.springframework.ldap.pool2.AbstractPoolTestCase;
 import org.springframework.ldap.pool2.MutableDelegatingLdapContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 /**
  * Unit tests for the MutablePoolingContextSource class.
@@ -77,6 +82,27 @@ public class MutablePooledContextSourceTests extends AbstractPoolTestCase {
 
 		LdapContext second = (LdapContext) poolingContextSource.getReadOnlyContext();
 		assertThat(second.getRequestControls()).isNull();
+		verify(this.contextSourceMock).getReadOnlyContext();
+	}
+
+	@Test
+	public void testContextIsDiscardedAfterStartTlsAttempt() throws Exception {
+		LdapContext replacement = mock(LdapContext.class);
+		given(this.contextSourceMock.getReadOnlyContext()).willReturn(this.ldapContextMock, replacement);
+		StartTlsRequest request = new StartTlsRequest();
+		given(this.ldapContextMock.extendedOperation(request)).willThrow(new NamingException("StartTLS failed"));
+
+		MutablePooledContextSource poolingContextSource = new MutablePooledContextSource(this.contextSourceMock,
+				new PoolConfig());
+
+		LdapContext first = (LdapContext) poolingContextSource.getReadOnlyContext();
+		assertThatExceptionOfType(NamingException.class).isThrownBy(() -> first.extendedOperation(request));
+		first.close();
+		verify(this.ldapContextMock).close();
+
+		LdapContext second = (LdapContext) poolingContextSource.getReadOnlyContext();
+		second.getRequestControls();
+		verify(replacement).getRequestControls();
 	}
 
 }

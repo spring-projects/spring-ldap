@@ -26,6 +26,8 @@ import org.springframework.ldap.pool2.factory.MutablePooledContextSource;
  */
 public class MutableDelegatingLdapContext extends DelegatingLdapContext {
 
+	private boolean requestControlsChanged;
+
 	/**
 	 * Create a new mutable delegating ldap context for the specified pool, context and
 	 * context type.
@@ -45,7 +47,30 @@ public class MutableDelegatingLdapContext extends DelegatingLdapContext {
 	}
 
 	public void setRequestControls(Control[] requestControls) throws NamingException {
-		requireNonNullLdapContext().setRequestControls(requestControls);
+		LdapContext ldapContext = requireNonNullLdapContext();
+		this.requestControlsChanged = true;
+		ldapContext.setRequestControls(requestControls);
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>
+	 * Clears any request controls set through this context first. If they cannot be
+	 * cleared, the pooled context is discarded instead of returned to the pool.
+	 */
+	@Override
+	public void close() throws NamingException {
+		LdapContext ldapContext = getDelegateLdapContext();
+		if (ldapContext != null && this.requestControlsChanged) {
+			try {
+				ldapContext.setRequestControls(null);
+			}
+			catch (NamingException | RuntimeException ex) {
+				discardOnClose();
+			}
+		}
+		super.close();
 	}
 
 }
