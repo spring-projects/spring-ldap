@@ -11,6 +11,7 @@ import javax.naming.ldap.Control;
 import javax.naming.ldap.ExtendedRequest;
 import javax.naming.ldap.ExtendedResponse;
 import javax.naming.ldap.LdapContext;
+import javax.naming.ldap.StartTlsRequest;
 
 import org.apache.commons.pool2.KeyedObjectPool;
 import org.jspecify.annotations.Nullable;
@@ -135,10 +136,18 @@ public class DelegatingLdapContext extends DelegatingDirContext implements LdapC
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * <p>
+	 * Since StartTLS changes the underlying connection, any StartTLS attempt, including a
+	 * failed one, causes the pooled context to be discarded on {@link #close()}.
 	 */
 	@Override
 	public ExtendedResponse extendedOperation(ExtendedRequest request) throws NamingException {
-		return requireNonNullLdapContext().extendedOperation(request);
+		LdapContext ldapContext = requireNonNullLdapContext();
+		if (request != null && StartTlsRequest.OID.equals(request.getID())) {
+			discardOnClose();
+		}
+		return ldapContext.extendedOperation(request);
 	}
 
 	/**

@@ -38,6 +38,8 @@ public class DelegatingContext implements Context {
 
 	private final DirContextType dirContextType;
 
+	private boolean discardOnClose;
+
 	/**
 	 * Create a new delegating context for the specified pool, context and context type.
 	 * @param keyedObjectPool The pool the delegate context was checked out from.
@@ -88,6 +90,16 @@ public class DelegatingContext implements Context {
 		if (this.delegateContext == null) {
 			throw new NamingException("Context is closed.");
 		}
+	}
+
+	/**
+	 * Mark the pooled context to be invalidated instead of returned to the pool when
+	 * {@link #close()} is called. Subclasses should call this when they change state on
+	 * the pooled context that they cannot undo.
+	 * @since 4.3
+	 */
+	protected void discardOnClose() {
+		this.discardOnClose = true;
 	}
 
 	private Context requireNonNullContext() throws NamingException {
@@ -177,7 +189,7 @@ public class DelegatingContext implements Context {
 
 		// Return the object to the Pool and then null the pool reference
 		try {
-			boolean valid = true;
+			boolean valid = !this.discardOnClose;
 
 			if (context instanceof FailureAwareContext) {
 				FailureAwareContext failureAwareContext = (FailureAwareContext) context;
