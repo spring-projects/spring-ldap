@@ -19,7 +19,7 @@ import org.springframework.ldap.support.LdapUtils;
 import org.springframework.test.context.ContextConfiguration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Tests the rename methods of LdapTemplate.
@@ -75,13 +75,7 @@ public class LdapTemplateRenameITests extends AbstractLdapTemplateIntegrationTes
 	}
 
 	private void verifyDeleted(Name dn) {
-		try {
-			this.tested.lookup(dn);
-			fail("Expected entry '" + dn + "' to be non-existent");
-		}
-		catch (NameNotFoundException expected) {
-			// expected
-		}
+		assertThatExceptionOfType(NameNotFoundException.class).isThrownBy(() -> this.tested.lookup(dn));
 	}
 
 	private void verifyBoundCorrectData() {
