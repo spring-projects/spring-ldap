@@ -601,6 +601,62 @@ public class DefaultLdapClientTests {
 	}
 
 	@Test
+	void cloneWhenIgnorePartialResultExceptionThenIgnores() throws Exception {
+		LdapClient tested = LdapClient.builder()
+			.contextSource(this.contextSourceMock)
+			.ignorePartialResultException(true)
+			.clone()
+			.build();
+		expectGetReadOnlyContext();
+		given(this.dirContextMock.search(eq(this.nameMock), anyString(), any()))
+			.willThrow(javax.naming.PartialResultException.class);
+
+		assertThat(tested.search().name(this.nameMock).toEntryList()).isEmpty();
+	}
+
+	@Test
+	void mutateWhenIgnorePartialResultExceptionThenIgnores() throws Exception {
+		LdapClient tested = LdapClient.builder()
+			.contextSource(this.contextSourceMock)
+			.ignorePartialResultException(true)
+			.build()
+			.mutate()
+			.build();
+		expectGetReadOnlyContext();
+		given(this.dirContextMock.search(eq(this.nameMock), anyString(), any()))
+			.willThrow(javax.naming.PartialResultException.class);
+
+		assertThat(tested.search().name(this.nameMock).toEntryList()).isEmpty();
+	}
+
+	@Test
+	void mutateWhenBuilderChangedAfterBuildThenUsesClientSettings() throws Exception {
+		LdapClient.Builder builder = LdapClient.builder().contextSource(this.contextSourceMock);
+		LdapClient client = builder.build();
+		builder.ignorePartialResultException(true);
+		LdapClient tested = client.mutate().build();
+		expectGetReadOnlyContext();
+		given(this.dirContextMock.search(eq(this.nameMock), anyString(), any()))
+			.willThrow(javax.naming.PartialResultException.class);
+
+		assertThatExceptionOfType(PartialResultException.class)
+			.isThrownBy(() -> tested.search().name(this.nameMock).toEntryList());
+	}
+
+	@Test
+	void mutateWhenPreviousMutateChangedSettingsThenUsesClientSettings() throws Exception {
+		LdapClient client = LdapClient.builder().contextSource(this.contextSourceMock).build();
+		client.mutate().ignorePartialResultException(true).build();
+		LdapClient tested = client.mutate().build();
+		expectGetReadOnlyContext();
+		given(this.dirContextMock.search(eq(this.nameMock), anyString(), any()))
+			.willThrow(javax.naming.PartialResultException.class);
+
+		assertThatExceptionOfType(PartialResultException.class)
+			.isThrownBy(() -> tested.search().name(this.nameMock).toEntryList());
+	}
+
+	@Test
 	public void testAuthenticateWithSingleUserFoundShouldBeSuccessful() throws Exception {
 		AuthenticatedLdapEntryContextMapper<Object> entryContextMapper = mock(
 				AuthenticatedLdapEntryContextMapper.class);

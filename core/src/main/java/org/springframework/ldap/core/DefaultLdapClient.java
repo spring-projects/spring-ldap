@@ -151,7 +151,7 @@ class DefaultLdapClient implements LdapClient {
 	 */
 	@Override
 	public Builder mutate() {
-		return this.builder;
+		return this.builder.clone();
 	}
 
 	/**

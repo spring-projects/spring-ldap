@@ -117,13 +117,16 @@ class DefaultLdapClientBuilder implements LdapClient.Builder {
 	@Override
 	public DefaultLdapClientBuilder clone() {
 		DefaultLdapClientBuilder clone = new DefaultLdapClientBuilder(this.contextSource, this.searchControlsSupplier);
+		clone.ignorePartialResultException = this.ignorePartialResultException;
+		clone.ignoreNameNotFoundException = this.ignoreNameNotFoundException;
+		clone.ignoreSizeLimitExceededException = this.ignoreSizeLimitExceededException;
 		clone.dirContextPostProcessors.addAll(this.dirContextPostProcessors);
 		return clone;
 	}
 
 	@Override
 	public LdapClient build() {
-		DefaultLdapClient client = new DefaultLdapClient(this.contextSource, this.searchControlsSupplier, this);
+		DefaultLdapClient client = new DefaultLdapClient(this.contextSource, this.searchControlsSupplier, clone());
 		client.setIgnorePartialResultException(this.ignorePartialResultException);
 		client.setIgnoreSizeLimitExceededException(this.ignoreSizeLimitExceededException);
 		client.setIgnoreNameNotFoundException(this.ignoreNameNotFoundException);
